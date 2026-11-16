@@ -5,6 +5,7 @@ const { authenticate } = require("../../../middleware/security/auth.middleware")
 const { requirePermission } = require("../../../middleware/security/permission.middleware");
 const PERMISSIONS = require("../../../utils/constants/permissions");
 const ApiError = require("../../../utils/errors/ApiError");
+const { upload } = require("../../../middleware/request/upload.middleware");
 const { employeeShiftRoutes } = require("../../employee-shift/routes");
 const { createEmployeeValidator, updateEmployeeValidator, resetPasswordValidator } = require("./employee.validator");
 
@@ -84,6 +85,17 @@ router.patch(
   }),
   updateEmployeeValidator,
   employeeController.updateEmployee
+);
+
+// ── Government ID proof file (kept in the public uploads folder for now) ───────
+router.post(
+  "/:id/id-proof",
+  blockManagers,
+  requirePermission(PERMISSIONS.ADMIN.EMPLOYEE_UPDATE, {
+    branchField: "branchId",
+  }),
+  upload.single("file"),
+  employeeController.uploadIdProof
 );
 
 // ── Reset the password of the employee's login ───────────────────────────────

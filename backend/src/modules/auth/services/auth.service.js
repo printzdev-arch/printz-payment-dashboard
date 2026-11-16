@@ -8,20 +8,20 @@ const { isStrongPassword, PASSWORD_MESSAGE } = require("../../../utils/validatio
 const { jwtTokenService, tokenBlacklistService, bcryptPasswordService, emailService } = require("../../../utils/integrations");
 
 class AuthService {
-  async login({ email, password }, requestContext = {}) {
-    const loginEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
-    if (!loginEmail) {
-      throw ApiError.badRequest("Email is required");
+  async login({ username, password }, requestContext = {}) {
+    const loginName = typeof username === "string" ? username.trim().toLowerCase() : "";
+    if (!loginName) {
+      throw ApiError.badRequest("Username is required");
     }
     if (!password) {
       throw ApiError.badRequest("Password is required");
     }
 
-    const query = { email: loginEmail };
+    const query = { username: loginName };
     const user = await User.findOne(query).populate("roleIds");
 
     if (!user) {
-      throw ApiError.unauthorized("Invalid email or password");
+      throw ApiError.unauthorized("Invalid username or password");
     }
 
     // 1. Check Disabled / Inactive status
@@ -131,7 +131,7 @@ class AuthService {
         );
       }
 
-      throw ApiError.unauthorized("Invalid email or password");
+      throw ApiError.unauthorized("Invalid username or password");
     }
 
     // 4. Successful Login -> reset counters & record lastLoginAt

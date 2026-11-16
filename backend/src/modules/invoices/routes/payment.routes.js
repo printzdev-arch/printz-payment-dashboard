@@ -3,8 +3,10 @@ const requireDeleteApproval = require("../../delete-requests/middleware/requireD
 const router = express.Router();
 const paymentController = require("../controllers/payment.controller");
 const { authenticate } = require("../../../middleware/security/auth.middleware");
+const { limitPageActions } = require("../../../middleware/security/pageActions");
 
 router.use(authenticate);
+router.use(limitPageActions("payment"));
 
 router.get("/", paymentController.getAllPayments);
 router.get("/:id", paymentController.getPaymentById);

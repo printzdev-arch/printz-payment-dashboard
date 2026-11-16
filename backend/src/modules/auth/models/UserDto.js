@@ -159,6 +159,7 @@ class UserResponseDto {
       id: id,
       name: raw.name || "",
       email: raw.email || "",
+      username: raw.username || "",
       phone: raw.phone || "",
       role: raw.role || "manager",
       roleIds: raw.roleIds || [],

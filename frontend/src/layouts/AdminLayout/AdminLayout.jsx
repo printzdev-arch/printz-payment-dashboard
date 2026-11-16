@@ -1454,7 +1454,7 @@ const AdminLayout = ({ children }) => {
                 <div className="dropdown-user-header">
                   <p className="dropdown-user-name">{userName}</p>
                   <p className="dropdown-user-email">
-                    {currentUser?.email || "Admin Account"}
+                    {(currentUser?.username || currentUser?.employee?.employeeCode || "").toUpperCase() || "Admin Account"}
                   </p>
                 </div>
                 <button

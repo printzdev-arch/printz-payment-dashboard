@@ -27,9 +27,7 @@ const createUserValidator = [
     .custom(rules.isPersonName)
     .withMessage(NAME_MESSAGE),
   body("email")
-    .notEmpty()
-    .withMessage("Email is required")
-    .bail()
+    .optional({ values: "falsy" })
     .custom(rules.isEmail)
     .withMessage("Valid email is required")
     .normalizeEmail(),

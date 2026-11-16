@@ -1,0 +1,227 @@
+[
+  {
+    "id": "6acf7c32312242e3bde22bf3",
+    "name": "Ali Hassan",
+    "email": "ali.hassan@printz.com",
+    "role": "designer",
+    "from": "ali_hassan",
+    "to": "ps122023001",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6ac0e8ca694a76709005e4bc",
+    "name": "manager",
+    "email": "manager@gmail.com",
+    "role": "manager",
+    "from": "",
+    "to": "manager@gmail.com",
+    "reason": "kept"
+  },
+  {
+    "id": "6acf7c32312242e3bde22bf6",
+    "name": "John Lee",
+    "email": "john.lee@printz.com",
+    "role": "designer",
+    "from": "john_lee",
+    "to": "john_lee",
+    "reason": "kept"
+  },
+  {
+    "id": "6ac38b8a3019ee7c3ea2d6ca",
+    "name": "PRINTZ SHOP HORAMAVU AGARA",
+    "email": "ag@printz.shop",
+    "role": "manager",
+    "from": "",
+    "to": "ps112026005",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6acf7f6c312242e3bde22bf9",
+    "name": "Store Manager",
+    "email": "manager@printz.com",
+    "role": "manager",
+    "from": "manager",
+    "to": "ps012024001",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6ac38b8a3019ee7c3ea2d6c9",
+    "name": "PRINTZ SHOP KOTHANUR",
+    "email": "printzzzko@gmail.com",
+    "role": "manager",
+    "from": "",
+    "to": "ps112026006",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6acf819c312242e3bde22bfb",
+    "name": "Banaswadi Manager",
+    "email": "bn@printz.shop",
+    "role": "manager",
+    "from": "bn_manager",
+    "to": "ps012024002",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6ac38b8a3019ee7c3ea2d6c6",
+    "name": "PRINTZ SHOP THANISANDRA",
+    "email": "tan@printz.shop",
+    "role": "manager",
+    "from": "",
+    "to": "ps112026009",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6ac38b8a3019ee7c3ea2d6cf",
+    "name": "PRINTZ SHOP HORAMAVU",
+    "email": "ho@printz.shop",
+    "role": "manager",
+    "from": "",
+    "to": "ps112026004",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6ac38b8a3019ee7c3ea2d6c5",
+    "name": "PRINTZ SHOP LINGARAJAPURAM",
+    "email": "lr@printz.shop",
+    "role": "manager",
+    "from": "",
+    "to": "ps112026007",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6adb307e0b372f0aafa2f126",
+    "name": "Karthik Operator",
+    "email": "operator.banaswadi@printz.com",
+    "role": "operator",
+    "from": "",
+    "to": "ps102026006",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6acf7c32312242e3bde22bf5",
+    "name": "Kumar Anil",
+    "email": "kumar.anil@printz.com",
+    "role": "designer",
+    "from": "kumar_anil",
+    "to": "kumar_anil",
+    "reason": "kept"
+  },
+  {
+    "id": "6acf7c32312242e3bde22bf4",
+    "name": "Siti Rahman",
+    "email": "siti.rahman@printz.com",
+    "role": "designer",
+    "from": "siti_rahman",
+    "to": "ps102026008",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6ac38b8a3019ee7c3ea2d6c7",
+    "name": "PRINTZ SHOP HBR LAYOUT",
+    "email": "hbr@printz.shop",
+    "role": "manager",
+    "from": "",
+    "to": "ps112026003",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6ac38b8a3019ee7c3ea2d6cb",
+    "name": "PRINTZ SHOP BABUBUSAPALAYA",
+    "email": "ba@printz.shop",
+    "role": "manager",
+    "from": "",
+    "to": "ps112026002",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6ad87ea8c51aad65f5231f3b",
+    "name": "Admin",
+    "email": "admin@gmail.com",
+    "role": "admin",
+    "from": "admin@gmail.com",
+    "to": "adminprintz",
+    "reason": "admin"
+  },
+  {
+    "id": "6ae027e581f21cf88633e524",
+    "name": "admin",
+    "email": "admin@printz.com",
+    "role": "admin",
+    "from": "admin@printz.com",
+    "to": "admin@printz.com",
+    "reason": "kept"
+  },
+  {
+    "id": "6acf7c32312242e3bde22bf7",
+    "name": "Nur Aisyah",
+    "email": "nur.aisyah@printz.com",
+    "role": "designer",
+    "from": "nur_aisyah",
+    "to": "nur_aisyah",
+    "reason": "kept"
+  },
+  {
+    "id": "6ac38b8a3019ee7c3ea2d6c8",
+    "name": "PRINTZ SHOP RAMAMURTHY NAGAR",
+    "email": "rm@printz.shop",
+    "role": "manager",
+    "from": "",
+    "to": "ps112026008",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6ad0a095a181c621aef0186e",
+    "name": "Guna",
+    "email": "guna@gmail.com",
+    "role": "designer",
+    "from": "guna",
+    "to": "ps102026004",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6af2b46680e523f20f8fb6dd",
+    "name": "Super Admin",
+    "email": "superadmin@printz.com",
+    "role": "admin",
+    "from": "",
+    "to": "superadminprintz",
+    "reason": "super admin"
+  },
+  {
+    "id": "6af4403a5098ed95ce312de5",
+    "name": "MARAN",
+    "email": "maran@printz.com",
+    "role": "mfg_employee",
+    "from": "maran@printz.com",
+    "to": "ps112026010",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6af45068155db7e29fe32551",
+    "name": "vetri",
+    "email": "vetri@printz.com",
+    "role": "mfg_employee",
+    "from": "vetri@printz.com",
+    "to": "ps112026011",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6af450c0155db7e29fe325df",
+    "name": "Seeman",
+    "email": "seeman@printz.com",
+    "role": "mfg_employee",
+    "from": "seeman@printz.com",
+    "to": "ps112026012",
+    "reason": "employee ID"
+  },
+  {
+    "id": "6af6ac5e1b0b68ade45c0376",
+    "name": "testing",
+    "email": "testing@gmail.com",
+    "role": "branch_manager",
+    "from": "testing@gmail.com",
+    "to": "ps112026013",
+    "reason": "employee ID"
+  }
+]

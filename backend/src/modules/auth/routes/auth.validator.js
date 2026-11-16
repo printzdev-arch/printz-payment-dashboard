@@ -14,12 +14,10 @@ const validate = (req, res, next) => {
 };
 
 const loginValidator = [
-  body("email")
+  body("username")
     .trim()
     .notEmpty()
-    .withMessage("Email is required")
-    .isEmail()
-    .withMessage("Please provide a valid email address"),
+    .withMessage("Username is required"),
   body("password")
     .notEmpty()
     .withMessage("Password is required"),

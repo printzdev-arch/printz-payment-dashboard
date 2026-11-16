@@ -1266,3 +1266,27 @@
 .so-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 8px; background: #f1f5f9; border: 1px solid #cbd5e1; white-space: nowrap; }
 .so-chip em { font-style: normal; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
 .so-chip b { font-size: 12.5px; font-weight: 700; color: #0f172a; }
+
+/* Create page: left = customer & order details, right = items/files/summary */
+.so-create-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.so-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.so-create-grid .so-col .so-section { height: auto; }
+.so-divider { height: 1px; background: #e2e8f0; margin: 20px 0; }
+.so-create-grid .so-item-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.so-create-grid .so-item-grid .c2, .so-create-grid .so-item-grid .c4, .so-create-grid .so-item-grid .c6 { grid-column: span 1; }
+@media (max-width: 1000px) {
+  .so-create-grid { grid-template-columns: 1fr; }
+}
+
+.so-bottom-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.so-bottom-row > div { min-width: 0; }
+@media (max-width: 1000px) { .so-bottom-row { grid-template-columns: 1fr; } }
+
+/* Create page: items sit directly in the card, no inner outlined box */
+.so-create-grid .so-item { border: none; background: transparent; box-shadow: none; padding: 0; }
+
+/* Customer & Order Details and Items cards share the same height */
+.so-create-grid { align-items: stretch; }
+.so-create-grid .so-col .so-section { height: auto; flex: 1; }
+.so-bottom-row { align-items: stretch; }
+.so-bottom-row > div { display: flex; flex-direction: column; }

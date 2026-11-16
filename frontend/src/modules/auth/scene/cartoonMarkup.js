@@ -33,8 +33,8 @@ export function getSceneMarkup(LOGO) {
       <h1 style="text-align:center">Sign in to your account</h1>
       <p class="intro" style="text-align:center">Enter your credentials to access the PrintZ portal</p>
       <form id="form" novalidate>
-        <label for="username">Email or Phone</label>
-        <div class="input-wrap" id="uWrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 8 9 6 9-6"/></svg><input id="username" autocomplete="username" placeholder="Enter your email or phone"/></div>
+        <label for="username">Username</label>
+        <div class="input-wrap" id="uWrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 8 9 6 9-6"/></svg><input id="username" autocomplete="username" placeholder="Enter your username"/></div>
         <label for="password">Password</label>
         <div class="input-wrap" id="pWrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password"/>
           <button type="button" class="eye" id="eye" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>

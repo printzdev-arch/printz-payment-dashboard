@@ -1927,7 +1927,7 @@ const ManagerLayout = ({ children }) => {
                 <div className="dropdown-user-header">
                   <p className="dropdown-user-name">{userName}</p>
                   <p className="dropdown-user-email">
-                    {currentUser?.email || (isDesigner ? "Designer Studio Account" : "Manager Account")}
+                    {(currentUser?.username || currentUser?.employee?.employeeCode || "").toUpperCase() || (isDesigner ? "Designer Studio Account" : "Manager Account")}
                   </p>
 
                   {branchName && (

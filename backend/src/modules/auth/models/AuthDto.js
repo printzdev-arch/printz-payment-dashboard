@@ -3,8 +3,9 @@
  */
 
 class LoginDto {
-  constructor({ email, password } = {}) {
-    this.email = typeof email === "string" ? email.trim().toLowerCase() : "";
+  constructor({ username, password } = {}) {
+    // The login name is the employee ID (or ADMINPRINTZ / SUPERADMINPRINTZ); it is not case sensitive
+    this.username = typeof username === "string" ? username.trim().toLowerCase() : "";
     this.password = typeof password === "string" ? password : "";
   }
 

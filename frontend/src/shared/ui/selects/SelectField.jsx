@@ -29,6 +29,8 @@ export default function SelectField({
   const [term, setTerm] = useState("");
   const ref = useRef(null);
   const menuRef = useRef(null);
+  // Scroll the highlighted option into view only for keyboard moves and on open, never when the mouse is moving it
+  const fromMouse = useRef(false);
 
   const items = useMemo(
     () => options.filter((o) => o !== null && o !== undefined).map((o) => (typeof o === "object" ? { value: o.value, label: o.label ?? String(o.value) } : { value: o, label: String(o) })),
@@ -43,6 +45,12 @@ export default function SelectField({
     const i = shown.findIndex((o) => String(o.value) === String(value));
     setActiveIndex(i >= 0 ? i : shown.length ? 0 : -1);
   }, [isOpen, shown, value]);
+
+  useEffect(() => {
+    if (!isOpen || activeIndex < 0 || fromMouse.current) return;
+    const el = menuRef.current && menuRef.current.querySelector(`[data-idx="${activeIndex}"]`);
+    if (el) el.scrollIntoView({ block: "nearest" });
+  }, [isOpen, activeIndex, shown.length]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -71,6 +79,7 @@ export default function SelectField({
       setTerm("");
       return;
     }
+    fromMouse.current = false;
     if (!isOpen) {
       if (["Enter", " ", "ArrowDown"].includes(e.key) && e.target === e.currentTarget.querySelector(".branch-select-trigger")) {
         e.preventDefault();
@@ -94,7 +103,10 @@ export default function SelectField({
     <div ref={ref} className={`branch-select-container ${compact ? "select-compact" : ""} ${dropUp ? "drop-up" : ""} ${className}`} style={style} onKeyDown={onKeyDown}>
       <div
         className={`branch-select-trigger ${isOpen ? "open" : ""} ${disabled ? "disabled" : ""}`}
-        onClick={() => !disabled && setIsOpen((o) => !o)}
+        onClick={() => {
+          fromMouse.current = false;
+          if (!disabled) setIsOpen((o) => !o);
+        }}
         tabIndex={disabled ? -1 : 0}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -123,10 +135,11 @@ export default function SelectField({
                 <div
                   key={`${o.value}-${i}`}
                   className={`branch-select-option-item ${isSel ? "selected" : ""} ${i === activeIndex ? "active" : ""}`}
-                  ref={(el) => {
-                    if (el && i === activeIndex) el.scrollIntoView({ block: "nearest" });
+                  data-idx={i}
+                  onMouseEnter={() => {
+                    fromMouse.current = true;
+                    setActiveIndex(i);
                   }}
-                  onMouseEnter={() => setActiveIndex(i)}
                   onClick={() => pick(o)}
                   role="option"
                   aria-selected={isSel}

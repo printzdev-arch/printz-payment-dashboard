@@ -14,7 +14,7 @@ const createEmployee = asyncHandler(async (req, res) => {
   const authContext = getAuthContext(req);
   const dto = CreateEmployeeDto.fromRequest(req);
   const employee = await employeeService.createEmployee(dto, authContext.userId, authContext);
-  return ResponseHelper.created(res, employee, "Employee onboarded successfully.");
+  return ResponseHelper.created(res, employeeService.toPublic(employee), "Employee onboarded successfully.");
 });
 
 /**
@@ -93,7 +93,7 @@ const updateEmployee = asyncHandler(async (req, res) => {
   const authContext = getAuthContext(req);
   const dto = UpdateEmployeeDto.fromRequest(req);
   const updated = await employeeService.updateEmployee(req.params.id, dto, authContext.userId, authContext);
-  return ResponseHelper.success(res, updated, "Employee updated successfully.");
+  return ResponseHelper.success(res, employeeService.toPublic(updated), "Employee updated successfully.");
 });
 
 /**
@@ -119,7 +119,17 @@ const resetLoginPassword = asyncHandler(async (req, res) => {
   return ResponseHelper.success(res, null, "Password updated successfully.");
 });
 
+/**
+ * POST /api/employees/:id/id-proof  (multipart, field "file")
+ */
+const uploadIdProof = asyncHandler(async (req, res) => {
+  const authContext = getAuthContext(req);
+  const employee = await employeeService.saveIdProofFile(req.params.id, req.file, authContext);
+  return ResponseHelper.success(res, employeeService.toPublic(employee), "ID proof uploaded successfully.");
+});
+
 module.exports = {
+  uploadIdProof,
   resetLoginPassword,
   createEmployee,
   getEmployees,

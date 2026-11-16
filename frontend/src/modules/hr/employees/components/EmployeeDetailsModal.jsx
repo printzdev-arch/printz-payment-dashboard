@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { X, UserRound } from "lucide-react";
 import employeesApi from "../api/employeesApi";
 import { allLeafKeys, expandKeys, namedPages } from "./capabilityUtils";
 import { isAdminUser } from "../../../../shared/utils/deleteRequest";
+import { fileUrl } from "../../../sale-order/utils/format";
 
 /**
  * Read-only details of one employee: personal details, role and pages, and login.
@@ -65,14 +67,21 @@ export default function EmployeeDetailsModal({ employee, roles = [], onClose, on
   return (
     <div className="emp-overlay" onClick={onClose}>
       <div className="emp-modal emp-modal-wide" onClick={(e) => e.stopPropagation()}>
-        <div className="emp-modal-header">
-          <h2>{employee.name}</h2>
+        <div className="emp-modal-header emp-dm-header">
+          <div className="emp-dm-title">
+            <div className="emp-dm-icon"><UserRound size={18} /></div>
+            <div>
+              <h2>{employee.name}</h2>
+              <span className="emp-dm-sub">{employee.employeeCode}</span>
+            </div>
+          </div>
+          <button type="button" className="emp-dm-close" onClick={onClose} aria-label="Close"><X size={20} /></button>
         </div>
         <div className="emp-modal-body">
-          <h3 className="emp-detail-title">Details</h3>
-          <div className="emp-detail-grid">
+          <h3 className="emp-detail-title emp-dm-section">Details</h3>
+          <div className="emp-detail-grid emp-dm-card">
             <Row label="Employee code">{employee.employeeCode}</Row>
-            <Row label="Status">{STATUS_LABEL[employee.employmentStatus] || employee.employmentStatus}</Row>
+            <Row label="Status"><span className={`emp-dm-status ${employee.employmentStatus === "ACTIVE" ? "on" : "off"}`}>{STATUS_LABEL[employee.employmentStatus] || employee.employmentStatus}</span></Row>
             <Row label="Mobile">{employee.mobile}</Row>
             <Row label="Email">{employee.email}</Row>
             <Row label="Branch">{nameOf(employee.branchId)}</Row>
@@ -82,8 +91,38 @@ export default function EmployeeDetailsModal({ employee, roles = [], onClose, on
             <Row label="Address">{employee.address}</Row>
           </div>
 
-          <h3 className="emp-detail-title">Role and access</h3>
-          <div className="emp-detail-grid">
+          {employee.bankDetails && (
+            <>
+              <h3 className="emp-detail-title emp-dm-section">Bank account</h3>
+              <div className="emp-detail-grid emp-dm-card">
+                <Row label="Account holder">{employee.bankDetails.accountHolderName}</Row>
+                <Row label="Bank">{employee.bankDetails.bankName}</Row>
+                <Row label="Account number">{employee.bankDetails.accountNumberMasked}</Row>
+                <Row label="IFSC code">{employee.bankDetails.ifscCode}</Row>
+                <Row label="Branch">{employee.bankDetails.bankBranch}</Row>
+              </div>
+            </>
+          )}
+
+          {employee.govId && (
+            <>
+              <h3 className="emp-detail-title emp-dm-section">Government ID proof</h3>
+              <div className="emp-detail-grid emp-dm-card">
+                <Row label="ID type">{employee.govId.idTypeLabel}</Row>
+                <Row label="ID number">{employee.govId.idNumberMasked}</Row>
+                <Row label="File">
+                  {employee.govId.fileUrl ? (
+                    <a href={fileUrl(employee.govId.fileUrl)} target="_blank" rel="noreferrer">{employee.govId.fileName || "View file"}</a>
+                  ) : (
+                    ""
+                  )}
+                </Row>
+              </div>
+            </>
+          )}
+
+          <h3 className="emp-detail-title emp-dm-section">Role and access</h3>
+          <div className="emp-detail-grid emp-dm-card">
             <Row label="Role">{roleName}</Row>
             <Row label="Login">{employee.hasLogin ? "Has a login" : "No login yet"}</Row>
             {employee.extraPages?.reason && (
@@ -118,10 +157,10 @@ export default function EmployeeDetailsModal({ employee, roles = [], onClose, on
             )
           )}
         </div>
-        <div className="emp-modal-footer">
-          <button type="button" className="emp-btn" onClick={onClose}>Close</button>
+        <div className="emp-modal-footer emp-dm-footer">
+          <button type="button" className="btn-printz-outline emp-dm-btn" onClick={onClose}>Close</button>
           {isAdminUser() && onOpenRoleSetup && (
-            <button type="button" className="emp-btn emp-btn-primary" onClick={onOpenRoleSetup}>
+            <button type="button" className="btn-printz-primary emp-dm-btn" onClick={onOpenRoleSetup}>
               Change role and pages
             </button>
           )}

@@ -2,9 +2,11 @@ const express = require("express");
 const router = express.Router();
 const stockController = require("../controllers/stock.controller");
 const { authenticate } = require("../../../middleware/security/auth.middleware");
+const { limitPageActions } = require("../../../middleware/security/pageActions");
 const requireDeleteApproval = require("../../delete-requests/middleware/requireDeleteApproval");
 
 router.use(authenticate);
+router.use(limitPageActions("stock"));
 
 // Stock Inventory Items
 router.get("/items", stockController.getStockItems);

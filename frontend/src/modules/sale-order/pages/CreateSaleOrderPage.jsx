@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { ArrowLeft, CheckCircle2, ClipboardList, Clock, Package, Paperclip, Receipt, Search, User } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, Package, Paperclip, Receipt, Search, User } from "lucide-react";
 import saleOrderApi from "../api/saleOrderApi";
 import Section from "../components/common/Section";
 import OrderItemsEditor from "../components/branch/OrderItemsEditor";
@@ -250,9 +250,8 @@ export default function CreateSaleOrderPage() {
       {error && <div className="so-alert error"><span>{error}</span></div>}
 
       <div className="so-create-grid">
-        {/* ─── Row 1: Left 50% - Customer Details ────────────────────────────── */}
-        <div className="so-grid-half">
-          <Section icon={User} title="Customer Details">
+        <div className="so-col">
+          <Section icon={User} title="Customer & Order Details">
             <div className="so-form-grid">
               <div className="so-field">
                 <label>Mobile number <span className="req">*</span></label>
@@ -300,24 +299,16 @@ export default function CreateSaleOrderPage() {
               </div>
               <div className="so-field so-span-2">
                 <label>Address</label>
-                <input className="so-input" value={form.address} onChange={set("address")} placeholder="Optional" />
+                <textarea className="so-textarea" rows={2} value={form.address} onChange={set("address")} placeholder="Optional" />
               </div>
               <div className="so-span-2">
                 <label className="so-check">
                   <input type="checkbox" checked={form.whatsappOptIn} onChange={set("whatsappOptIn")} />
-                  <span>
-                    <strong>Customer agrees to receive WhatsApp messages</strong> about this order. The design cannot be
-                    sent to the customer without this.
-                  </span>
+                  <span>Customer agrees to receive WhatsApp messages</span>
                 </label>
               </div>
             </div>
-          </Section>
-        </div>
-
-        {/* ─── Row 1: Right 50% - Order Details ───────────────────────────── */}
-        <div className="so-grid-half">
-          <Section icon={ClipboardList} title="Order Details">
+            <div className="so-divider" />
             <div className="so-form-grid">
               <div className="so-field">
                 <label>Branch <span className="req">*</span></label>
@@ -347,6 +338,14 @@ export default function CreateSaleOrderPage() {
                   </button>
                 </div>
               </div>
+              <div className="so-field">
+                <label>Deliver by <span className="req">*</span></label>
+                <DateField
+                  min={form.priority === "URGENT" ? isoDay(0) : isoDay(1)}
+                  value={form.expectedDeliveryDate}
+                  onChange={set("expectedDeliveryDate")}
+                />
+              </div>
               {form.priority === "URGENT" && (
                 <div className="so-field">
                   <label>Urgent extra charge</label>
@@ -354,22 +353,22 @@ export default function CreateSaleOrderPage() {
                     <div className="so-segmented" style={{ padding: "2px", flexShrink: 0 }}>
                       <button
                         type="button"
-                        style={{ padding: "6px 12px", fontSize: "12px" }}
+                        style={{ padding: "8px 14px", fontSize: "13px" }}
                         className={form.urgentChargeType === "AMOUNT" ? "active" : ""}
                         onClick={() => setForm((f) => ({ ...f, urgentChargeType: "AMOUNT" }))}
                       >
-                        ₹ Amount
+                        ₹
                       </button>
                       <button
                         type="button"
-                        style={{ padding: "6px 12px", fontSize: "12px" }}
+                        style={{ padding: "8px 14px", fontSize: "13px" }}
                         className={form.urgentChargeType === "PERCENTAGE" ? "active" : ""}
                         onClick={() => setForm((f) => ({ ...f, urgentChargeType: "PERCENTAGE" }))}
                       >
-                        % Percent
+                        %
                       </button>
                     </div>
-                    <div className="so-prefix" style={{ flex: 1 }}>
+                    <div className="so-prefix" style={{ flex: 1, minWidth: 0 }}>
                       <span>{form.urgentChargeType === "PERCENTAGE" ? "%" : "₹"}</span>
                       <input
                         type="number"
@@ -390,14 +389,6 @@ export default function CreateSaleOrderPage() {
                   )}
                 </div>
               )}
-              <div className="so-field">
-                <label>Deliver by <span className="req">*</span></label>
-                <DateField
-                  min={form.priority === "URGENT" ? isoDay(0) : isoDay(1)}
-                  value={form.expectedDeliveryDate}
-                  onChange={set("expectedDeliveryDate")}
-                />
-              </div>
               <div className="so-field so-span-2">
                 <label>Design brief</label>
                 <textarea
@@ -411,15 +402,14 @@ export default function CreateSaleOrderPage() {
           </Section>
         </div>
 
-        {/* ─── Row 2: Full width 100% - Items ─────────────────────────────── */}
-        <div className="so-grid-full">
+        <div className="so-col">
           <Section icon={Package} title="Items">
             <OrderItemsEditor items={items} onChange={setItems} />
           </Section>
         </div>
 
-        {/* ─── Row 3: Left 50% - Reference Files ──────────────────────────── */}
-        <div className="so-grid-half">
+        <div className="so-bottom-row">
+        <div>
           <Section icon={Paperclip} title="Reference Files">
             {editing && attached > 0 && <div className="so-hint" style={{ marginBottom: 10 }}>{attached} file(s) already attached.</div>}
             <ReferenceFilePicker files={files} onChange={setFiles} alreadyAttached={attached} />
@@ -427,7 +417,7 @@ export default function CreateSaleOrderPage() {
         </div>
 
         {/* ─── Row 3: Right 50% - Order Summary ───────────────────────────── */}
-        <div className="so-grid-half">
+        <div>
           <Section icon={Receipt} title="Order Summary" flush>
             <div className="so-summary">
               <div className="so-summary-row"><span>Sub total</span><strong>{formatMoney(totals.subtotal)}</strong></div>
@@ -462,6 +452,7 @@ export default function CreateSaleOrderPage() {
               </span>
             </div>
           </Section>
+        </div>
         </div>
       </div>
     </div>

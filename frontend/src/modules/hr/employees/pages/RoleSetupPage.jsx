@@ -237,8 +237,8 @@ export default function RoleSetupPage() {
     if (password.length < 6) return toast.error("Password must be at least 6 characters.");
     setLoginBusy(true);
     try {
-      await employeesApi.createLogin({ employeeId: selected._id, email: selected.email, password });
-      toast.success(`Login created. ${selected.name} signs in with ${selected.email} and this password.`);
+      await employeesApi.createLogin({ employeeId: selected._id, password });
+      toast.success(`Login created. ${selected.name} signs in with ID ${selected.employeeCode} and this password.`);
       setPassword("");
       setShowPassword(false);
       await refreshEmployees();
@@ -450,8 +450,8 @@ export default function RoleSetupPage() {
                 <>
                   <p className="emp-hint">
                     {selected.hasLogin
-                      ? `${selected.name} already has a login (${selected.email}). Type a new password to replace the current one.`
-                      : `${selected.name} will sign in with ${selected.email}. The password you type here is the one they use; there is no temporary password.`}
+                      ? `${selected.name} already has a login (username ${selected.employeeCode}). Type a new password to replace the current one.`
+                      : `${selected.name} will sign in with the username ${selected.employeeCode}. The password you type here is the one they use; there is no temporary password.`}
                     {dirty ? " You have unsaved role or page changes; save them first." : ""}
                   </p>
                   <div className="emp-login-row">

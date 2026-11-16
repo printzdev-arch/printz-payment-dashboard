@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const User = require("../../auth/models/User");
 const Employee = require("../../employees/models/Employee");
-const SequenceHelper = require("../../number-sequences/services/SequenceHelper");
+const { nextEmployeeCode } = require("../../../utils/helpers/employeeCode.helper");
 
 class AttendanceEmployeeSyncHelper {
   /**
@@ -60,7 +60,7 @@ class AttendanceEmployeeSyncHelper {
         if (!emp) {
           let nextCode;
           try {
-            nextCode = await SequenceHelper.next("EMPLOYEE");
+            nextCode = await nextEmployeeCode(u.createdAt);
           } catch (_) {
             nextCode = "EMP-" + String(Date.now()).slice(-5);
           }

@@ -54,6 +54,14 @@ export const employeesApi = {
     return res.data?.data || res.data;
   },
 
+  /** Uploads the government ID proof file (JPG, PNG or PDF, up to 500 KB) for an employee. */
+  uploadIdProof: async (id, file) => {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await api.post(`/employees/${id}/id-proof`, form, { headers: { "Content-Type": "multipart/form-data" } });
+    return res.data?.data || res.data;
+  },
+
   update: async (id, payload) => {
     const res = await api.patch(`/employees/${id}`, payload);
     return res.data?.data || res.data;
@@ -71,11 +79,11 @@ export const employeesApi = {
   },
 
   /**
-   * Gives an existing employee a login. Email defaults to the employee's email and the
+   * Gives an existing employee a login. The username is the employee ID and the
    * role and branch come from the employee, so only a password is needed.
    */
-  createLogin: async ({ employeeId, email, password }) => {
-    const res = await api.post("/users", { employeeId, email, password });
+  createLogin: async ({ employeeId, password }) => {
+    const res = await api.post("/users", { employeeId, password });
     return res.data?.data || res.data;
   },
 

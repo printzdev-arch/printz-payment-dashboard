@@ -126,6 +126,8 @@ const updateUser = asyncHandler(async (req, res) => {
   const isSelf = String(targetId) === String(caller.userId || caller._id || "");
   if (!caller.isSuperAdmin) {
     if (!isSelf) throw ApiError.forbidden("You can only change your own account.");
+    // Details are edited by an admin under Employees; the profile page is view-only
+    throw ApiError.forbidden("Account details are changed by an administrator.");
   }
 
   const updateUserDto = UpdateUserDto.fromRequest(req);

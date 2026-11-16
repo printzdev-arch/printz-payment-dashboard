@@ -103,7 +103,7 @@ export default function EmployeesPage() {
     setPage(1);
   };
 
-  const save = async (payload, login) => {
+  const save = async (payload, login, idFile) => {
     setSaving(true);
     const editing = formState?.employee;
     try {
@@ -111,9 +111,18 @@ export default function EmployeesPage() {
         ? await employeesApi.update(editing._id, payload)
         : await employeesApi.create(payload);
 
+      // The ID proof file goes up after the employee is saved
+      if (idFile) {
+        try {
+          await employeesApi.uploadIdProof(saved._id || editing?._id, idFile);
+        } catch (fileErr) {
+          toast.warn(`${editing ? "Employee updated" : "Employee added"}, but the ID proof file was not uploaded: ${errorMessage(fileErr, "unknown error")}. Open the employee with the pencil icon to upload it again.`);
+        }
+      }
+
       if (login) {
         try {
-          await employeesApi.createLogin({ employeeId: saved._id || editing?._id, email: payload.email, password: login.password });
+          await employeesApi.createLogin({ employeeId: saved._id || editing?._id, password: login.password });
           toast.success(editing ? "Employee updated and login created." : "Employee added and login created.");
         } catch (loginErr) {
           // The employee is saved; only the login failed, so say that clearly

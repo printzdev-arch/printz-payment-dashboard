@@ -639,7 +639,7 @@ export function startCartoonScene(root, opts = {}) {
   el('form').addEventListener('submit',async e=>{
     e.preventDefault();if(busy)return;
     const missing=[user,pass].filter(i=>!i.value.trim());
-    if(missing.length){missing.forEach(i=>i.parentElement.classList.add('err'));cardBody.classList.remove('shake');void cardBody.offsetWidth;cardBody.classList.add('shake');missing[0].focus();toast('Please enter your email or phone and password.');return;}
+    if(missing.length){missing.forEach(i=>i.parentElement.classList.add('err'));cardBody.classList.remove('shake');void cardBody.offsetWidth;cardBody.classList.add('shake');missing[0].focus();toast('Please enter your username and password.');return;}
     busy=true;btn.innerHTML='<span class="spinner"></span> Signing In...';
     try{
       const result=await opts.login(user.value.trim(),pass.value);

@@ -1,5 +1,16 @@
 const mongoose = require("mongoose");
 
+const GovIdSchema = new mongoose.Schema(
+  {
+    idType: { type: String, default: "" },
+    idNumberEncrypted: { type: String, default: "" },
+    fileUrl: { type: String, default: "" },
+    fileName: { type: String, default: "" },
+    uploadedAt: { type: Date, default: null },
+  },
+  { _id: false }
+);
+
 const BankDetailsSchema = new mongoose.Schema(
   {
     accountHolderName: { type: String, default: "" },
@@ -30,9 +41,10 @@ const EmployeeSchema = new mongoose.Schema(
       match: [/^\d{10}$/, "Mobile must be 10 digits"],
       trim: true,
     },
+    // Optional: an employee without a login may have no email
     email: {
       type: String,
-      required: [true, "Email is required"],
+      default: "",
       lowercase: true,
       trim: true,
     },
@@ -119,6 +131,11 @@ const EmployeeSchema = new mongoose.Schema(
     },
     bankDetails: {
       type: BankDetailsSchema,
+      default: null,
+    },
+    // Government ID proof. For now the uploaded file is kept in the public uploads folder.
+    govId: {
+      type: GovIdSchema,
       default: null,
     },
   },

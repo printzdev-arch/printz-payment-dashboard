@@ -13,6 +13,7 @@ class CreateEmployeeDto {
     this.reportingManagerId = data.reportingManagerId || null;
     this.defaultSalary = data.defaultSalary ? Number(data.defaultSalary) : null;
     this.bankDetails = data.bankDetails || null;
+    this.govId = data.govId || null;
     if (data.leavingDate) this.leavingDate = data.leavingDate;
     if (data.pageAccess !== undefined && data.pageAccess !== null) this.pageAccess = sanitizePageAccess(data.pageAccess);
     if (data.pageActions && typeof data.pageActions === "object") this.pageActions = sanitizePageActions(data.pageActions);
@@ -35,6 +36,7 @@ class UpdateEmployeeDto {
     if (data.reportingManagerId !== undefined) this.reportingManagerId = data.reportingManagerId;
     if (data.defaultSalary !== undefined) this.defaultSalary = Number(data.defaultSalary);
     if (data.bankDetails !== undefined) this.bankDetails = data.bankDetails;
+    if (data.govId !== undefined) this.govId = data.govId;
     if (data.leavingDate !== undefined) this.leavingDate = data.leavingDate || null;
     if (data.employmentStatus !== undefined) this.employmentStatus = data.employmentStatus;
     if (data.isActive !== undefined) this.isActive = Boolean(data.isActive);

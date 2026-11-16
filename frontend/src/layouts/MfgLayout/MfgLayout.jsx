@@ -154,7 +154,7 @@ export default function MfgLayout({ children }) {
               <MotionDropdown isOpen={menuOpen} className="topbar-dropdown-menu">
                 <div className="dropdown-user-header">
                   <p className="dropdown-user-name">{name}</p>
-                  <p className="dropdown-user-email">{currentUser?.email || "Manufacturing Unit Account"}</p>
+                  <p className="dropdown-user-email">{(currentUser?.username || currentUser?.employee?.employeeCode || "").toUpperCase() || "Manufacturing Unit Account"}</p>
                 </div>
                 <button
                   type="button"

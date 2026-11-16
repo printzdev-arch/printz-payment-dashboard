@@ -45,4 +45,17 @@ const isActionBlocked = (user, code, action) => {
   return !limited.some((key) => actions[key].includes(wanted));
 };
 
-module.exports = { isActionBlocked, normalizeAction, methodAction };
+/**
+ * Route guard for areas that are open to any signed-in user: it changes nothing for people whose pages have no
+ * action limits, and only turns away an action an admin has ruled out (for example "create" on a view-only page).
+ * Must run after authenticate.
+ */
+const limitPageActions = (code) => (req, res, next) => {
+  if (isActionBlocked(req.user, code, methodAction(req.method))) {
+    const ApiError = require("../../utils/errors/ApiError");
+    return next(ApiError.forbidden("Your role is not allowed to do this on this page."));
+  }
+  return next();
+};
+
+module.exports = { isActionBlocked, normalizeAction, methodAction, limitPageActions };

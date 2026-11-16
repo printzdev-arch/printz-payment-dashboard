@@ -106,8 +106,8 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, []);
 
-  const login = async (email, password) => {
-    const response = await api.post("/auth/login", { email, password });
+  const login = async (username, password) => {
+    const response = await api.post("/auth/login", { username, password });
     if (response.data && response.data.success) {
       // Login only issues the tokens; the profile comes from /auth/me
       const data = response.data.data || {};

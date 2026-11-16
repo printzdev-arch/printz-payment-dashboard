@@ -153,10 +153,15 @@ class UserService {
       throw ApiError.forbidden("Only an admin can create an admin account.");
     }
 
-    const email = (userData.email || "").toLowerCase().trim();
-    if (!email) {
-      throw ApiError.badRequest("Email is required to create a user account.");
+    const username = (userData.username || "").toLowerCase().trim();
+    if (!username) {
+      throw ApiError.badRequest("Username is required to create an admin account.");
     }
+    if (await User.findOne({ username })) {
+      throw ApiError.conflict(`User with username '${username}' already exists.`);
+    }
+    // The email is only a contact address now; keep it unique even when none is given
+    const email = (userData.email || `${username}@login.printz.local`).toLowerCase().trim();
     if (await User.findOne({ email })) {
       throw ApiError.conflict(`User with email '${email}' already exists.`);
     }
@@ -166,7 +171,7 @@ class UserService {
 
     const user = new User({
       name: userData.name,
-      username: (userData.username || email).toLowerCase().trim(),
+      username,
       email,
       password: userData.password,
       phone: userData.phone || "",
@@ -236,33 +241,23 @@ class UserService {
       throw ApiError.conflict("Employee is already linked to an active user account (1:1 constraint).");
     }
 
-    const email = (
-      userData.email ||
-      employee.email ||
-      ""
-    ).toLowerCase().trim();
-
-    if (!email) {
-      throw ApiError.badRequest("Email is required to create a user account.");
+    // The login name is always the employee ID (for example ps052025001)
+    const username = String(employee.employeeCode || "").toLowerCase().trim();
+    if (!username) {
+      throw ApiError.badRequest("This employee has no employee ID, so a login cannot be created.");
     }
 
-    const username = (
-      userData.username ||
-      userData.email ||
-      employee.email ||
-      ""
-    ).toLowerCase().trim();
+    // The email is only a contact address now; keep it unique even when the employee has none
+    const email = (userData.email || employee.email || `${username}@login.printz.local`).toLowerCase().trim();
+
+    const existingUsernameUser = await User.findOne({ username });
+    if (existingUsernameUser) {
+      throw ApiError.conflict(`User with username '${username}' already exists.`);
+    }
 
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       throw ApiError.conflict(`User with email '${email}' already exists.`);
-    }
-
-    if (username && username !== email) {
-      const existingUsernameUser = await User.findOne({ username });
-      if (existingUsernameUser) {
-        throw ApiError.conflict(`User with username '${username}' already exists.`);
-      }
     }
 
     const derivedRoleIds = employee.roleId ? [employee.roleId._id || employee.roleId] : [];

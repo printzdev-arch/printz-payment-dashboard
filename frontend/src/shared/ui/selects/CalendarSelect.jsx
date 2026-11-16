@@ -145,7 +145,9 @@ const CalendarSelect = ({
       if (
         containerRef.current &&
         !containerRef.current.contains(event.target) &&
-        !(dropdownRef.current && dropdownRef.current.contains(event.target))
+        !(dropdownRef.current && dropdownRef.current.contains(event.target)) &&
+        // the month / year pickers draw their lists in <body>, so a click on them is not an outside click
+        !(event.target instanceof Element && event.target.closest(".branch-select-dropdown"))
       ) {
         setIsOpen(false);
       }
@@ -360,15 +362,15 @@ const CalendarSelect = ({
     return days;
   }, [viewDate, parsedDate, minDateObj, maxDateObj, filterDate, highlightDates]);
 
-  // Year options: current year - 15 to current year + 5
+  // Year options: from min date (or 100 years back) to max date (or 10 years ahead), so birth dates like 1920 can be picked
   const yearOptions = useMemo(() => {
     const currentY = new Date().getFullYear();
+    const from = minDateObj ? minDateObj.getFullYear() : currentY - 100;
+    const to = maxDateObj ? maxDateObj.getFullYear() : currentY + 10;
     const years = [];
-    for (let y = currentY - 15; y <= currentY + 5; y++) {
-      years.push(y);
-    }
+    for (let y = Math.min(from, to); y <= Math.max(from, to); y++) years.push(y);
     return years;
-  }, []);
+  }, [minDateObj, maxDateObj]);
 
   // Dropdown calendars are drawn in <body> so nothing can clip them; inline ones stay in place
   const wrapMenu = (node) => (inline ? node : createPortal(node, document.body));

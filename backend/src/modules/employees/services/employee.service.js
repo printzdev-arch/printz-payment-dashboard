@@ -1,8 +1,12 @@
 const mongoose = require("mongoose");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { GOV_ID_TYPES, ID_FILE_TYPES, ID_FILE_MAX_BYTES, normalizeIdNumber } = require("../constants/govId");
 const Employee = require("../models/Employee");
 const EmployeeBranchAssignment = require("../models/EmployeeBranchAssignment");
 const User = require("../../auth/models/User");
-const SequenceHelper = require("../../number-sequences/services/SequenceHelper");
+const { nextEmployeeCode } = require("../../../utils/helpers/employeeCode.helper");
 const EncryptionService = require("../../../utils/integrations/EncryptionService");
 const ScopeHelper = require("../../../utils/helpers/scopeHelper");
 const ApiError = require("../../../utils/errors/ApiError");
@@ -74,7 +78,115 @@ class EmployeeService {
   // Age is derived from dateOfBirth and never stored.
   _withAge(employee) {
     if (!employee) return employee;
-    return { ...employee, age: calculateAge(employee.dateOfBirth) };
+    return this.toPublic({ ...employee, age: calculateAge(employee.dateOfBirth) });
+  }
+
+  // The stored account number is encrypted and never sent to the browser: only the last 4 digits are shown.
+  toPublic(employee) {
+    if (!employee) return employee;
+    const plain = typeof employee.toObject === "function" ? employee.toObject() : { ...employee };
+    const bank = plain.bankDetails;
+    if (bank) {
+      let masked = "";
+      if (bank.accountNumberEncrypted) {
+        try {
+          masked = EncryptionService.mask(EncryptionService.decrypt(bank.accountNumberEncrypted));
+        } catch (_) {
+          masked = "••••";
+        }
+      }
+      plain.bankDetails = {
+        accountHolderName: bank.accountHolderName || "",
+        bankName: bank.bankName || "",
+        ifscCode: bank.ifscCode || "",
+        bankBranch: bank.bankBranch || "",
+        accountNumberMasked: masked,
+        hasAccountNumber: Boolean(bank.accountNumberEncrypted),
+      };
+    }
+    const gov = plain.govId;
+    if (gov) {
+      let masked = "";
+      if (gov.idNumberEncrypted) {
+        try {
+          masked = EncryptionService.mask(EncryptionService.decrypt(gov.idNumberEncrypted));
+        } catch (_) {
+          masked = "••••";
+        }
+      }
+      plain.govId = {
+        idType: gov.idType || "",
+        idTypeLabel: (GOV_ID_TYPES[gov.idType] && GOV_ID_TYPES[gov.idType].label) || "",
+        idNumberMasked: masked,
+        hasIdNumber: Boolean(gov.idNumberEncrypted),
+        fileUrl: gov.fileUrl || "",
+        fileName: gov.fileName || "",
+        uploadedAt: gov.uploadedAt || null,
+      };
+    }
+    return plain;
+  }
+
+  // Builds the stored ID proof (type + encrypted number). The file part is kept from the existing record.
+  _buildGovId(input, existing = null) {
+    if (input === null) return null;
+    if (!input || typeof input !== "object") return existing || null;
+    const number = normalizeIdNumber(input.idNumber);
+    return {
+      idType: String(input.idType || (existing && existing.idType) || "").trim(),
+      idNumberEncrypted: number ? EncryptionService.encrypt(number) : (existing && existing.idNumberEncrypted) || "",
+      fileUrl: (existing && existing.fileUrl) || "",
+      fileName: (existing && existing.fileName) || "",
+      uploadedAt: (existing && existing.uploadedAt) || null,
+    };
+  }
+
+  // Saves the uploaded ID proof file in the public uploads folder and links it to the employee.
+  async saveIdProofFile(id, file, authContext = {}) {
+    if (!file) throw ApiError.badRequest("Choose a file to upload.");
+    const ext = ID_FILE_TYPES[file.mimetype];
+    if (!ext) throw ApiError.badRequest("The ID proof must be a JPG, PNG or PDF file.");
+    if (file.size > ID_FILE_MAX_BYTES) throw ApiError.badRequest("The ID proof must be 500 KB or smaller.");
+
+    const existing = await this.getEmployeeById(id, authContext); // also checks the branch is allowed
+    const dir = path.resolve(process.cwd(), "uploads", "employee-ids");
+    await fs.promises.mkdir(dir, { recursive: true });
+    // A random name, so the address cannot be guessed from the employee code
+    const stored = `${String(existing.employeeCode || "emp").toLowerCase()}-${crypto.randomBytes(12).toString("hex")}${ext}`;
+    await fs.promises.writeFile(path.join(dir, stored), file.buffer);
+
+    // The old file is removed once the new one is saved
+    const old = existing.govId && existing.govId.fileUrl;
+    const employee = await Employee.findById(id);
+    employee.govId = {
+      idType: (employee.govId && employee.govId.idType) || "",
+      idNumberEncrypted: (employee.govId && employee.govId.idNumberEncrypted) || "",
+      fileUrl: `/uploads/employee-ids/${stored}`,
+      fileName: String(file.originalname || stored).slice(0, 120),
+      uploadedAt: new Date(),
+    };
+    await employee.save();
+    if (old && old.startsWith("/uploads/employee-ids/")) {
+      fs.promises.unlink(path.join(dir, path.basename(old))).catch(() => {});
+    }
+    return employee;
+  }
+
+  // Builds the stored bank details from what the form sent. A blank account number keeps the saved one.
+  _buildBankDetails(input, existing = null) {
+    if (input === null) return null;
+    if (!input || typeof input !== "object") return existing || null;
+    const clean = (v) => String(v === undefined || v === null ? "" : v).trim();
+    const typed = clean(input.accountNumber);
+    const out = {
+      accountHolderName: clean(input.accountHolderName),
+      accountNumberEncrypted: typed ? EncryptionService.encrypt(typed) : (existing && existing.accountNumberEncrypted) || "",
+      bankName: clean(input.bankName),
+      ifscCode: clean(input.ifscCode).toUpperCase(),
+      bankBranch: clean(input.bankBranch),
+    };
+    const empty = !out.accountHolderName && !out.accountNumberEncrypted && !out.bankName && !out.ifscCode && !out.bankBranch;
+    return empty ? null : out;
   }
 
   // A production operator linked to this employee copies its name, phone and branch.
@@ -274,9 +386,10 @@ class EmployeeService {
     if (dto.pageAccess !== undefined && !this._isSuperAdmin(authContext)) {
       throw ApiError.forbidden("Only an admin can choose an employee's pages.");
     }
-    if (!dto.name || !dto.mobile || !dto.email || !dto.branchId) {
-      throw ApiError.badRequest("Name, mobile, email, and branchId are required.");
+    if (!dto.name || !dto.mobile || !dto.branchId) {
+      throw ApiError.badRequest("Name, mobile and branchId are required.");
     }
+    dto.email = dto.email ? String(dto.email).trim().toLowerCase() : "";
 
     // The role is optional here: it is set later in Role Setup, together with the employee's pages
     if (dto.roleId) await this._assertRoleAllowed(dto.roleId, authContext);
@@ -288,7 +401,7 @@ class EmployeeService {
       throw ApiError.badRequest("Mobile number must be exactly 10 digits.");
     }
 
-    const existingEmail = await this.findByEmail(dto.email);
+    const existingEmail = dto.email ? await this.findByEmail(dto.email) : null;
     if (existingEmail) {
       throw ApiError.conflict(`Employee with email '${dto.email}' already exists.`);
     }
@@ -325,7 +438,7 @@ class EmployeeService {
 
     // 6. Create employee and initial branch assignment in transaction
     const employee = await this._runInTransaction(async (session) => {
-      const employeeCode = await SequenceHelper.next("EMPLOYEE");
+      const employeeCode = await nextEmployeeCode(dto.joiningDate);
 
       const employeePayload = {
         ...dto,
@@ -333,17 +446,8 @@ class EmployeeService {
         joiningDate: dto.joiningDate ? new Date(dto.joiningDate) : new Date(),
         employmentStatus: dto.employmentStatus || "ACTIVE",
         isActive: dto.isActive !== undefined ? dto.isActive : true,
-        bankDetails: dto.bankDetails
-          ? {
-              accountHolderName: dto.bankDetails.accountHolderName || "",
-              accountNumberEncrypted: dto.bankDetails.accountNumber
-                ? EncryptionService.encrypt(dto.bankDetails.accountNumber)
-                : "",
-              bankName: dto.bankDetails.bankName || "",
-              ifscCode: dto.bankDetails.ifscCode || "",
-              bankBranch: dto.bankDetails.bankBranch || "",
-            }
-          : null,
+        bankDetails: this._buildBankDetails(dto.bankDetails),
+        govId: this._buildGovId(dto.govId),
       };
 
       const [newEmp] = session
@@ -518,7 +622,7 @@ class EmployeeService {
       throw ApiError.notFound("Employee not found or access denied.");
     }
 
-    if (dto.email && dto.email.toLowerCase() !== existing.email.toLowerCase()) {
+    if (dto.email && dto.email.toLowerCase() !== String(existing.email || "").toLowerCase()) {
       const emailTaken = await this.findByEmail(dto.email);
       if (emailTaken && emailTaken._id.toString() !== id) {
         throw ApiError.conflict(`Employee with email '${dto.email}' already exists.`);
@@ -614,7 +718,7 @@ class EmployeeService {
 
       if (!employee) return null;
 
-      const { branchId, roleId, pageAccess, pageActions, loginException, extraPages, ...otherFields } = dto;
+      const { branchId, roleId, pageAccess, pageActions, loginException, extraPages, bankDetails, govId, ...otherFields } = dto;
       if (pageAccess === null) {
         employee.pageAccess = undefined;
         employee.pageActions = undefined; // back on the role: its actions apply too
@@ -683,6 +787,8 @@ class EmployeeService {
 
       if (roleId !== undefined) employee.roleId = roleId;
       Object.assign(employee, otherFields);
+      if (bankDetails !== undefined) employee.bankDetails = this._buildBankDetails(bankDetails, employee.bankDetails);
+      if (govId !== undefined) employee.govId = this._buildGovId(govId, employee.govId);
 
       if (session) {
         await employee.save({ session });

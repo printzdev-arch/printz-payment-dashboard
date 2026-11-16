@@ -2,10 +2,12 @@ const express = require("express");
 const router = express.Router();
 const jumboXeroxController = require("../controllers/jumboXerox.controller");
 const { authenticate } = require("../../../middleware/security/auth.middleware");
+const { limitPageActions } = require("../../../middleware/security/pageActions");
 
 const { authorizeRoles } = require("../../../middleware/security/role.middleware");
 
 router.use(authenticate);
+router.use(limitPageActions("printer"));
 
 // Machines config (Admin only for setup/deletion)
 router.get("/machines", jumboXeroxController.getAllMachines);
