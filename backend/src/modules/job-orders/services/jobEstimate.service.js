@@ -1,3 +1,4 @@
+const { actorIds } = require("../../../utils/helpers/requestContext");
 const { roundMoney } = require("../../../utils/validation/roundMoney");
 const jobOrderRepository = require("../models/JobOrder");
 const jobItemRepository = require("../models/JobItem");
@@ -271,7 +272,7 @@ class JobEstimateService {
     const isDesigner = userRole === "designer";
 
     if (isDesigner) {
-      const isOwner = job.source === "DESIGNER" && String(job.createdBy) === String(user._id);
+      const isOwner = job.source === "DESIGNER" && actorIds(user).includes(String(job.createdBy));
       if (!isOwner) {
         throw ErrorHelper.forbidden("Designers can only approve estimations for Designer Job Orders they created.");
       }

@@ -1,3 +1,4 @@
+import { passwordError } from "../../../../shared/utils/validation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -234,7 +235,10 @@ export default function RoleSetupPage() {
   const refreshEmployees = async () => setEmployees(await employeesApi.listAll({ status: "ACTIVE" }));
 
   const createLogin = async () => {
-    if (password.length < 6) return toast.error("Password must be at least 6 characters.");
+    {
+      const pwMsg = passwordError(password);
+      if (pwMsg) return toast.error(pwMsg);
+    }
     setLoginBusy(true);
     try {
       await employeesApi.createLogin({ employeeId: selected._id, password });
@@ -250,7 +254,10 @@ export default function RoleSetupPage() {
   };
 
   const resetPassword = async () => {
-    if (password.length < 6) return toast.error("Password must be at least 6 characters.");
+    {
+      const pwMsg = passwordError(password);
+      if (pwMsg) return toast.error(pwMsg);
+    }
     setLoginBusy(true);
     try {
       await employeesApi.resetPassword(selected._id, password);

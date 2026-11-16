@@ -146,7 +146,13 @@ async function notify({ userIds = [], branchId = null, type, title, message, ord
   try {
     const docs = [];
     const base = { type, title, message, entityType: "SALE_ORDER", entityId: orderId || null };
-    userIds.filter(isValidId).forEach((id) => docs.push({ ...base, userId: toObjectId(id) }));
+    // createdBy holds an employee id; notifications go to the login, so map employee ids to their logins
+    const valid = userIds.filter(isValidId);
+    const logins = valid.length
+      ? await User.find({ $or: [{ _id: { $in: valid.flatMap(idVariants) } }, { employeeId: { $in: valid.flatMap(idVariants) } }] }).select("_id").lean()
+      : [];
+    const targets = new Set([...logins.map((u) => idStr(u._id))]);
+    targets.forEach((id) => isValidId(id) && docs.push({ ...base, userId: toObjectId(id) }));
     if (branchId && isValidId(branchId)) docs.push({ ...base, branchId: toObjectId(branchId) });
     if (docs.length) await Notification.insertMany(docs);
   } catch (e) {

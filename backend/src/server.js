@@ -7,6 +7,8 @@ const path = require("path");
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 require("dotenv").config();
 
+// Must load before any model so every schema gets the createdBy tracking
+require("./utils/helpers/createdByPlugin");
 const app = require("./app");
 const connectDB = require("./config/database");
 const env = require("./config/env");

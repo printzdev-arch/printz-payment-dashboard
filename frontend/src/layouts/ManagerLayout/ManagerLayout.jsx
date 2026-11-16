@@ -366,6 +366,10 @@ const ManagerLayout = ({ children }) => {
     );
 
   const isDesigner = isStudioDesigner;
+  // The person's real role (Operator, Cashier, ...), not always "Manager"
+  const roleLabel =
+    currentUser?.employee?.roleId?.name ||
+    String(currentUser?.role || "manager").replace(/[_-]+/g, " ").replace(/w/g, (c) => c.toUpperCase());
 
   // Route lock: If designer, allow design routes
   useEffect(() => {
@@ -1856,7 +1860,7 @@ const ManagerLayout = ({ children }) => {
 
             {/* Breadcrumb Navigation */}
             <div className="topbar-breadcrumb">
-              <span className="breadcrumb-root">{isDesigner ? "Designer" : "Manager"}</span>
+              <span className="breadcrumb-root">{isDesigner ? "Designer" : roleLabel}</span>
               <span className="breadcrumb-separator">/</span>
               <span className="breadcrumb-current">
                 {getManagerPageTitle(location.pathname, location.search)}
@@ -1908,7 +1912,7 @@ const ManagerLayout = ({ children }) => {
                 <div className="user-info-text">
                   <span className="user-info-name">{userName}</span>
                   <span className="user-info-role">
-                    {isDesigner ? "Creative Designer" : `Manager ${branchName ? `• ${branchName}` : ""}`}
+                    {isDesigner ? "Creative Designer" : `${roleLabel} ${branchName ? `• ${branchName}` : ""}`}
                   </span>
                 </div>
                 <ChevronDown

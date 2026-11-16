@@ -1,3 +1,4 @@
+const { actorIds } = require("../../../utils/helpers/requestContext");
 const { roundMoney } = require("../../../utils/validation/roundMoney");
 const jobOrderRepository = require("../models/JobOrder");
 const jobItemRepository = require("../models/JobItem");
@@ -28,7 +29,8 @@ class JobOrderService {
     if (user.role === "admin") return {};
 
     const perms = user.permissions || {};
-    const scope = perms[perm] || (user.role === "manager" ? "BRANCH" : "ASSIGNED");
+    // Designers see the jobs assigned to them; everyone else who is given the Job Orders page sees their branch's jobs
+    const scope = perms[perm] || (user.role === "designer" ? "ASSIGNED" : "BRANCH");
 
     if (scope === "ALL") return {};
     if (scope === "BRANCH") {
@@ -38,7 +40,7 @@ class JobOrderService {
     // ASSIGNED scope
     const me = user._id;
     return {
-      $or: [{ designerId: me }, { createdBy: me }],
+      $or: [{ designerId: me }, { createdBy: { $in: actorIds(user) } }],
     };
   }
 

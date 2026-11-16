@@ -3,6 +3,7 @@ const tokenBlacklistService = require("../../utils/integrations/TokenBlacklistSe
 const User = require("../../modules/auth/models/User");
 const ErrorHelper = require("../../utils/errors/ErrorHelper");
 const { userCache, userKey } = require("../../utils/helpers/authCache");
+const { runWithUser } = require("../../utils/helpers/requestContext");
 
 /**
  * Load the signed-in user. Loading it takes several database reads (user, employee, branch, role), so the
@@ -106,7 +107,8 @@ const authenticate = async (req, res, next) => {
     }
 
     req.user = user;
-    next();
+    // Everything this request saves is stamped with this user (see createdByPlugin)
+    return runWithUser(user, () => next());
   } catch (error) {
     return next(error);
   }
@@ -152,7 +154,7 @@ const optionalAuthenticate = async (req, res, next) => {
     // Gracefully proceed without error for optional authentication
   }
 
-  next();
+  return runWithUser(req.user, () => next());
 };
 
 module.exports = {
