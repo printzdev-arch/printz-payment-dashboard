@@ -76,6 +76,16 @@ router.post(
   employeeController.createEmployee
 );
 
+// ── Bulk import from CSV rows (same rules and permission as creating one employee) ──
+router.post(
+  "/bulk",
+  blockManagers,
+  requirePermission(PERMISSIONS.ADMIN.EMPLOYEE_CREATE, {
+    branchField: "branchId",
+  }),
+  employeeController.bulkImportEmployees
+);
+
 // ── Update / Branch Transfer (BRANCH scope) ──────────────────────────────────
 router.patch(
   "/:id",

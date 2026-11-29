@@ -57,6 +57,18 @@ const AttendancePolicySnapshotSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const PunchLocationSchema = new mongoose.Schema(
+  {
+    lat: { type: Number, required: true },
+    lng: { type: Number, required: true },
+    accuracyMeters: { type: Number, default: null },
+    distanceMeters: { type: Number, default: null },
+    method: { type: String, enum: ["LINK", "QR", "APP"], required: true },
+    capturedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const DailyAttendanceSchema = new mongoose.Schema(
   {
     employeeId: {
@@ -123,10 +135,13 @@ const DailyAttendanceSchema = new mongoose.Schema(
     },
     source: {
       type: String,
-      enum: ["WEB_MOBILE", "MANAGER_APP", "MANUAL", "SYSTEM"],
+      enum: ["WEB_MOBILE", "MANAGER_APP", "MANUAL", "SYSTEM", "WHATSAPP_LINK", "BRANCH_QR", "MOBILE_APP"],
       default: "WEB_MOBILE",
       index: true,
     },
+    // Where the employee was when they punched from the check-in link or the branch QR (null for manager/manual entries)
+    checkInLocation: { type: PunchLocationSchema, default: null },
+    checkOutLocation: { type: PunchLocationSchema, default: null },
     lateArrival: {
       type: Boolean,
       default: false,

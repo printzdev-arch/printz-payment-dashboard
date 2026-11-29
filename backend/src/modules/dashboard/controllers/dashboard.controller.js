@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const { dashboardService } = require("../services/dashboard.service");
 const { getModuleDashboard } = require("../services/dashboardModules.service");
+const { getCelebrations } = require("../services/celebrations.service");
 const { asyncHandler, ResponseHelper, ApiError } = require("../../../utils");
 const TtlCache = require("../../../utils/helpers/ttlCache");
 
@@ -214,6 +215,22 @@ const getAdminModuleDashboard = asyncHandler(async (req, res) => {
 });
 
 /**
+ * GET /api/dashboards/admin/celebrations
+ * Query params: branchId (omit or ALL for every branch), days (1-90, default 30).
+ * Employees with a birthday or job anniversary today, and those coming up in the next `days` days.
+ */
+const getAdminCelebrations = asyncHandler(async (req, res) => {
+  const authContext = extractAuthContext(req);
+  if (!authContext.isSuperAdmin && !(authContext.scopes || []).includes("ALL")) {
+    throw ApiError.forbidden("Access denied: Admin dashboard requires company-wide administrative privileges.");
+  }
+  const { branchId, days } = req.query;
+  const params = { branchId: branchId ? String(branchId).trim() : undefined, days: days === undefined || days === "" ? undefined : String(days).trim() };
+  const result = await cachedDashboard("admin-celebrations", req, authContext, params, () => getCelebrations(params));
+  return ResponseHelper.success(res, result, "Birthdays and job anniversaries retrieved successfully");
+});
+
+/**
  * GET /api/dashboards/manager
  * Query params: dataType (overview, revenue, stocks, employees, designers, production, job orders, all), dateType, startDate, endDate, page, limit
  */
@@ -273,6 +290,7 @@ module.exports = {
   getAvailableDashboards,
   getAdminDashboard,
   getAdminModuleDashboard,
+  getAdminCelebrations,
   getManagerDashboard,
   getDesignerDashboard,
   validateDateFilters,

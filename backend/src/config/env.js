@@ -55,13 +55,31 @@ function validateConfig() {
   }
 }
 
+// Where uploaded files are kept: "local" (the uploads folder, default) or "synology" (a Synology NAS folder
+// reached through the DSM File Station web API). Only files uploaded after the switch go to the NAS.
+const STORAGE_PROVIDER = String(process.env.STORAGE_PROVIDER || "local").trim().toUpperCase();
+
+function validateStorageConfig() {
+  if (STORAGE_PROVIDER === "SYNOLOGY") {
+    const missing = ["SYNOLOGY_BASE_URL", "SYNOLOGY_USERNAME", "SYNOLOGY_PASSWORD", "SYNOLOGY_ROOT_PATH"].filter(
+      (name) => !String(process.env[name] || "").trim()
+    );
+    if (missing.length) {
+      throw new Error(`[CONFIG ERROR] STORAGE_PROVIDER=synology needs these settings in .env: ${missing.join(", ")}`);
+    }
+  } else if (STORAGE_PROVIDER !== "LOCAL") {
+    throw new Error(`[CONFIG ERROR] STORAGE_PROVIDER must be "local" or "synology" (got "${process.env.STORAGE_PROVIDER}").`);
+  }
+}
+
 // Run validation
 validateConfig();
+validateStorageConfig();
 
 const activeMongoUri =
   process.env.MONGODB_URI ||
   process.env.MONGO_URI ||
-  "mongodb://127.0.0.1:27017/printzpayment";
+  "mongodb://127.0.0.1:27017/printz_accounts";
 
 module.exports = {
   PORT: process.env.PORT || 5000,
@@ -77,5 +95,12 @@ module.exports = {
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || "30d",
   CLIENT_URL: process.env.CLIENT_URL || "http://localhost:3000,http://localhost:5173",
   UPLOAD_DIR: process.env.UPLOAD_DIR || "uploads",
+  UPLOAD_ROOT: path.resolve(process.cwd(), process.env.UPLOAD_DIR || "uploads"),
+  STORAGE_PROVIDER,
+  SYNOLOGY_BASE_URL: String(process.env.SYNOLOGY_BASE_URL || "").trim(),
+  SYNOLOGY_USERNAME: String(process.env.SYNOLOGY_USERNAME || "").trim(),
+  SYNOLOGY_PASSWORD: process.env.SYNOLOGY_PASSWORD || "",
+  SYNOLOGY_ROOT_PATH: String(process.env.SYNOLOGY_ROOT_PATH || "").trim(),
+  SYNOLOGY_TIMEOUT_MS: Number(process.env.SYNOLOGY_TIMEOUT_MS) || 60000,
   validateConfig,
 };

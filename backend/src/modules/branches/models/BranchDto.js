@@ -13,7 +13,9 @@
  */
 
 class CreateBranchDto {
-  constructor({ name, code, address = "", phone = "", branchType = "retail", manufacturingUnitId, createdAt, updatedAt } = {}) {
+  constructor({ name, code, address = "", phone = "", branchType = "retail", manufacturingUnitId, geo, geofenceRadiusMeters, createdAt, updatedAt } = {}) {
+    if (geo !== undefined) this.geo = geo;
+    if (geofenceRadiusMeters !== undefined) this.geofenceRadiusMeters = geofenceRadiusMeters;
     this.name = typeof name === "string" ? name.trim() : "";
     this.code = typeof code === "string" ? code.trim().toUpperCase() : "";
     this.address = typeof address === "string" ? address.trim() : "";
@@ -25,8 +27,8 @@ class CreateBranchDto {
   }
 
   static fromRequest(req) {
-    const { name, code, address, phone, branchType, manufacturingUnitId, createdAt, updatedAt } = req.body || {};
-    return new CreateBranchDto({ name, code, address, phone, branchType, manufacturingUnitId, createdAt, updatedAt });
+    const { name, code, address, phone, branchType, manufacturingUnitId, geo, geofenceRadiusMeters, createdAt, updatedAt } = req.body || {};
+    return new CreateBranchDto({ name, code, address, phone, branchType, manufacturingUnitId, geo, geofenceRadiusMeters, createdAt, updatedAt });
   }
 }
 
@@ -38,6 +40,8 @@ class UpdateBranchDto {
     if (data.phone !== undefined) this.phone = typeof data.phone === "string" ? data.phone.trim() : data.phone;
     if (data.branchType !== undefined) this.branchType = typeof data.branchType === "string" ? data.branchType.trim() : data.branchType;
     if (data.manufacturingUnitId !== undefined) this.manufacturingUnitId = data.manufacturingUnitId;
+    if (data.geo !== undefined) this.geo = data.geo;
+    if (data.geofenceRadiusMeters !== undefined) this.geofenceRadiusMeters = data.geofenceRadiusMeters;
   }
 
   static fromRequest(req) {
@@ -56,6 +60,11 @@ class BranchResponseDto {
       phone: branch.phone || "",
       branchType: branch.branchType || "retail",
       manufacturingUnitId: branch.manufacturingUnitId ? branch.manufacturingUnitId.toString() : null,
+      geo: {
+        lat: branch.geo && branch.geo.lat !== undefined ? branch.geo.lat : null,
+        lng: branch.geo && branch.geo.lng !== undefined ? branch.geo.lng : null,
+      },
+      geofenceRadiusMeters: branch.geofenceRadiusMeters || 100,
       createdAt: branch.createdAt,
       updatedAt: branch.updatedAt,
     };

@@ -34,7 +34,7 @@ const attachmentSchema = new mongoose.Schema(
     },
     storageProvider: {
       type: String,
-      enum: ["LOCAL", "S3", "AZURE"],
+      enum: ["LOCAL", "SYNOLOGY", "S3", "AZURE"],
       default: "LOCAL",
     },
     storageKey: {

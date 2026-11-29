@@ -19,6 +19,15 @@ export const dashboardApi = {
   },
 
   /**
+   * Employee birthdays and job anniversaries: today, and coming up in the next `days` days.
+   * params: { branchId (omit for every branch), days (1-90) }
+   */
+  async getAdminCelebrations(params = {}) {
+    const response = await api.get("/dashboards/admin/celebrations", { params });
+    return response.data?.data || response.data;
+  },
+
+  /**
    * Fetch branch-scoped Manager dashboard
    */
   async getManagerDashboard(params = {}) {

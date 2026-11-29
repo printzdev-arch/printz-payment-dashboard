@@ -1,7 +1,6 @@
 const mongoose = require("mongoose");
-const fs = require("fs");
-const path = require("path");
 const crypto = require("crypto");
+const storage = require("../../../utils/storage");
 const { GOV_ID_TYPES, ID_FILE_TYPES, ID_FILE_MAX_BYTES, normalizeIdNumber } = require("../constants/govId");
 const Employee = require("../models/Employee");
 const EmployeeBranchAssignment = require("../models/EmployeeBranchAssignment");
@@ -149,11 +148,9 @@ class EmployeeService {
     if (file.size > ID_FILE_MAX_BYTES) throw ApiError.badRequest("The ID proof must be 500 KB or smaller.");
 
     const existing = await this.getEmployeeById(id, authContext); // also checks the branch is allowed
-    const dir = path.resolve(process.cwd(), "uploads", "employee-ids");
-    await fs.promises.mkdir(dir, { recursive: true });
     // A random name, so the address cannot be guessed from the employee code
-    const stored = `${String(existing.employeeCode || "emp").toLowerCase()}-${crypto.randomBytes(12).toString("hex")}${ext}`;
-    await fs.promises.writeFile(path.join(dir, stored), file.buffer);
+    const stored = `${storage.cleanSegment(String(existing.employeeCode || "emp").toLowerCase())}-${crypto.randomBytes(12).toString("hex")}${ext}`;
+    const saved = await storage.save(`employee-ids/${stored}`, file.buffer, { mimeType: file.mimetype });
 
     // The old file is removed once the new one is saved
     const old = existing.govId && existing.govId.fileUrl;
@@ -161,13 +158,13 @@ class EmployeeService {
     employee.govId = {
       idType: (employee.govId && employee.govId.idType) || "",
       idNumberEncrypted: (employee.govId && employee.govId.idNumberEncrypted) || "",
-      fileUrl: `/uploads/employee-ids/${stored}`,
+      fileUrl: saved.publicPath,
       fileName: String(file.originalname || stored).slice(0, 120),
       uploadedAt: new Date(),
     };
     await employee.save();
     if (old && old.startsWith("/uploads/employee-ids/")) {
-      fs.promises.unlink(path.join(dir, path.basename(old))).catch(() => {});
+      storage.remove(old).catch(() => {});
     }
     return employee;
   }

@@ -1,4 +1,5 @@
 const employeeService = require("../services/employee.service");
+const employeeBulkImportService = require("../services/employeeBulkImport.service");
 const {
   CreateEmployeeDto,
   UpdateEmployeeDto,
@@ -15,6 +16,21 @@ const createEmployee = asyncHandler(async (req, res) => {
   const dto = CreateEmployeeDto.fromRequest(req);
   const employee = await employeeService.createEmployee(dto, authContext.userId, authContext);
   return ResponseHelper.created(res, employeeService.toPublic(employee), "Employee onboarded successfully.");
+});
+
+/**
+ * POST /api/employees/bulk
+ * Body: { rows: [{ name, mobile, branch, ... }], dryRun?: boolean }.
+ * dryRun only checks the rows; otherwise every valid row is created and each row gets its own result.
+ */
+const bulkImportEmployees = asyncHandler(async (req, res) => {
+  const authContext = getAuthContext(req);
+  const dryRun = (req.body || {}).dryRun === true;
+  const result = await employeeBulkImportService.run({ rows: (req.body || {}).rows, dryRun }, authContext);
+  const message = dryRun
+    ? `${result.validCount} of ${result.total} rows are ready to import.`
+    : `${result.createdCount} employee(s) imported, ${result.failedCount} row(s) not imported.`;
+  return ResponseHelper.success(res, result, message);
 });
 
 /**
@@ -132,6 +148,7 @@ module.exports = {
   uploadIdProof,
   resetLoginPassword,
   createEmployee,
+  bulkImportEmployees,
   getEmployees,
   getRoleOptions,
   getPageCatalog,

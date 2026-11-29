@@ -5,7 +5,10 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "storage:test": "node scripts/storage-smoke-test.js",
+    "test:attendance-geo": "node --test tests/",
+    "whatsapp:test": "node scripts/attendance-whatsapp-test.js"
   },
   "keywords": [
     "express",

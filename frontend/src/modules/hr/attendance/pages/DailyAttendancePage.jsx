@@ -17,6 +17,7 @@ import {
   ArrowLeftRight,
   AlertTriangle,
   AlertCircle,
+  Smartphone,
 } from "lucide-react";
 import attendanceApi from "../api/attendanceApi";
 import CheckInModal from "../components/CheckInModal";
@@ -24,6 +25,7 @@ import CheckOutModal from "../components/CheckOutModal";
 import ViewAttendanceModal from "../components/ViewAttendanceModal";
 import ReconcileModal from "../components/ReconcileModal";
 import FinalizeModal from "../components/FinalizeModal";
+import GeoCheckInModal from "../components/GeoCheckInModal";
 import BranchSelect from "../../../../shared/ui/selects/BranchSelect";
 import DataTable from "../../../../shared/ui/DataTable/DataTable";
 import { DateField } from "../../../../shared/ui/selects/CalendarSelect";
@@ -96,6 +98,7 @@ export default function DailyAttendancePage() {
   const navigate = useNavigate();
   const [branches, setBranches] = useState([]);
   const [selectedBranchId, setSelectedBranchId] = useState("");
+  const [isGeoOpen, setIsGeoOpen] = useState(false);
   // Deep links (e.g. from payroll errors) may pass ?date=YYYY-MM-DD&employee=EMP-00008.
   const linkParams = new URLSearchParams(window.location.search);
   const linkDate = /^\d{4}-\d{2}-\d{2}$/.test(linkParams.get("date") || "") ? linkParams.get("date") : "";
@@ -369,8 +372,18 @@ export default function DailyAttendancePage() {
 
         </div>
 
-        {isAdmin && (
-          <div className="attendance-header-actions">
+        <div className="attendance-header-actions">
+          <button
+            type="button"
+            className="btn-printz-outline"
+            disabled={!selectedBranchId}
+            title={!selectedBranchId ? "Select a branch first" : "WhatsApp check-in links, branch QR and location log"}
+            onClick={() => setIsGeoOpen(true)}
+          >
+            <Smartphone size={16} />
+            Mobile Check-in
+          </button>
+          {isAdmin && (
             <button
               type="button"
               className="btn-printz-outline"
@@ -379,8 +392,8 @@ export default function DailyAttendancePage() {
               <ArrowLeftRight size={16} />
               Branch Shifts
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* ─── Filters Bar ─────────────────────────────────────────────── */}
@@ -605,6 +618,13 @@ export default function DailyAttendancePage() {
         }}
         branchId={selectedBranchId}
         date={attendanceDate}
+      />
+
+      <GeoCheckInModal
+        isOpen={isGeoOpen}
+        onClose={() => setIsGeoOpen(false)}
+        branchId={selectedBranchId}
+        branchName={branches.find((b) => String(b._id || b.id) === String(selectedBranchId))?.name}
       />
 
       <FinalizeModal

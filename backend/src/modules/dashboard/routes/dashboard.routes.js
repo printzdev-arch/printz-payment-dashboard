@@ -24,6 +24,13 @@ router.get(
   dashboardController.getAdminModuleDashboard
 );
 
+// Admin Dashboard: employee birthdays and job anniversaries (today and coming up)
+router.get(
+  "/admin/celebrations",
+  requirePermission(PERMISSIONS.DASHBOARDS.ADMIN_VIEW),
+  dashboardController.getAdminCelebrations
+);
+
 // Branch Manager Dashboard: branch-scoped view (BRANCH scope or Manager)
 router.get(
   "/manager",

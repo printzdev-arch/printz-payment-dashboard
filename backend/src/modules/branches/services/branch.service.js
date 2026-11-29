@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Branch = require("../models/Branch");
 const ApiError = require("../../../utils/errors/ApiError");
 const { softDeleteBranch } = require("../../../utils/softDelete/branchCascade");
+const { isValidCoordinate, MIN_RADIUS_M, MAX_RADIUS_M } = require("../../../utils/helpers/geo.util");
 
 class BranchService {
   /**
@@ -22,6 +23,38 @@ class BranchService {
       throw ApiError.badRequest("The selected branch is not a manufacturing unit (branchType must be 'manufacturing').");
     }
     return new mongoose.Types.ObjectId(value);
+  }
+
+  /**
+   * Reads the geofence fields of a request. Returns only the fields that were sent.
+   * geo may be { lat, lng } to set it, or null / { lat: null, lng: null } to clear it.
+   */
+  resolveGeofence(data = {}) {
+    const out = {};
+    if (data.geo !== undefined) {
+      const loc = data.geo;
+      const blank = (v) => v === null || v === undefined || v === "";
+      if (loc === null || (blank(loc.lat) && blank(loc.lng))) {
+        out["geo.lat"] = null;
+        out["geo.lng"] = null;
+      } else {
+        const lat = Number(loc.lat);
+        const lng = Number(loc.lng);
+        if (!isValidCoordinate(lat, lng)) {
+          throw ApiError.badRequest("Branch location must be a valid latitude (-90 to 90) and longitude (-180 to 180).");
+        }
+        out["geo.lat"] = lat;
+        out["geo.lng"] = lng;
+      }
+    }
+    if (data.geofenceRadiusMeters !== undefined && data.geofenceRadiusMeters !== null && data.geofenceRadiusMeters !== "") {
+      const r = Number(data.geofenceRadiusMeters);
+      if (!Number.isFinite(r) || r < MIN_RADIUS_M || r > MAX_RADIUS_M) {
+        throw ApiError.badRequest(`Geofence radius must be between ${MIN_RADIUS_M} and ${MAX_RADIUS_M} metres.`);
+      }
+      out.geofenceRadiusMeters = Math.round(r);
+    }
+    return out;
   }
 
   async getAllBranches(filters = {}) {
@@ -81,6 +114,10 @@ class BranchService {
           ? await this.resolveManufacturingUnitId(branchData.manufacturingUnitId)
           : null,
     });
+
+    const geofence = this.resolveGeofence(branchData);
+    if ("geo.lat" in geofence) newBranch.geo = { lat: geofence["geo.lat"], lng: geofence["geo.lng"] };
+    if (geofence.geofenceRadiusMeters !== undefined) newBranch.geofenceRadiusMeters = geofence.geofenceRadiusMeters;
 
     await newBranch.save();
     return newBranch;
@@ -143,6 +180,8 @@ class BranchService {
     if (branchData.manufacturingUnitId !== undefined) {
       updates.manufacturingUnitId = await this.resolveManufacturingUnitId(branchData.manufacturingUnitId, id);
     }
+
+    Object.assign(updates, this.resolveGeofence(branchData));
 
     return Branch.findByIdAndUpdate(id, { $set: updates }, { new: true, runValidators: true });
   }

@@ -109,9 +109,9 @@ app.get("/", (req, res) => {
   });
 });
 
-// Static file serving for uploads (design proofs, attachments, samples)
-const path = require("path");
-app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
+// Uploaded files (design proofs, attachments, samples). Files on the local disk are served first; files kept on
+// the NAS (STORAGE_PROVIDER=synology) are streamed from it when the local disk does not have them.
+app.use("/uploads", express.static(env.UPLOAD_ROOT), require("./middleware/request/uploadsServe.middleware").serveRemoteUploads);
 
 // Provider webhooks (no login; verified by signature)
 const { whatsappWebhookRoutes } = require("./modules/sale-orders/routes");

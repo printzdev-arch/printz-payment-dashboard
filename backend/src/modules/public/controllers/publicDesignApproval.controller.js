@@ -1,6 +1,7 @@
 const PublicDesignApprovalService = require("../services/publicDesignApproval.service");
 const { PublicApprovalDecisionDto } = require("../models/PublicDesignApprovalDto");
 const { asyncHandler, ResponseHelper } = require("../../../utils");
+const storage = require("../../../utils/storage");
 
 /**
  * Public endpoint to fetch safe design sample preview
@@ -18,12 +19,12 @@ const getPreview = asyncHandler(async (req, res) => {
  * Public endpoint to safely stream sample artwork
  */
 const getArtwork = asyncHandler(async (req, res) => {
-  const { filePath, mimeType } = await PublicDesignApprovalService.getArtworkFile(
+  const { file, mimeType } = await PublicDesignApprovalService.getArtworkFile(
     req.params.token
   );
   res.setHeader("Content-Type", mimeType || "image/png");
   res.setHeader("Cache-Control", "public, max-age=3600");
-  return res.sendFile(filePath);
+  return storage.sendFile(res, file);
 });
 
 /**

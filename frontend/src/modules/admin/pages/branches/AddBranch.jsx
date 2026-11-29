@@ -177,6 +177,11 @@ const AddBranch = () => {
   const [branchPhone, setBranchPhone] = useState("");
   const [branchType, setBranchType] = useState("retail");
   const [manufacturingUnitId, setManufacturingUnitId] = useState("");
+  // Where the shop is: attendance from the check-in link or branch QR is accepted only this close to it
+  const [geoLat, setGeoLat] = useState("");
+  const [geoLng, setGeoLng] = useState("");
+  const [geoRadius, setGeoRadius] = useState("100");
+  const [locating, setLocating] = useState(false);
   const [editingBranch, setEditingBranch] = useState(null);
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -230,6 +235,9 @@ const AddBranch = () => {
     setBranchPhone("");
     setBranchType("retail");
     setManufacturingUnitId("");
+    setGeoLat("");
+    setGeoLng("");
+    setGeoRadius("100");
     setShowModal(true);
   };
 
@@ -242,6 +250,48 @@ const AddBranch = () => {
     setBranchPhone("");
     setBranchType("retail");
     setManufacturingUnitId("");
+    setGeoLat("");
+    setGeoLng("");
+    setGeoRadius("100");
+  };
+
+  /** Reads this phone/computer's position, so an admin standing in the shop can fill in the branch location. */
+  const useMyLocation = () => {
+    if (!window.isSecureContext || !navigator.geolocation) {
+      showError("Location unavailable", "Your browser can only share its location on a secure (https) page. Type the latitude and longitude instead (right-click the shop on Google Maps to copy them).");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGeoLat(pos.coords.latitude.toFixed(6));
+        setGeoLng(pos.coords.longitude.toFixed(6));
+        setLocating(false);
+        if (pos.coords.accuracy > 100) {
+          showError("Location is rough", `The reading is only accurate to about ${Math.round(pos.coords.accuracy)} m. Try again outdoors, or copy the coordinates from Google Maps.`);
+        }
+      },
+      () => {
+        setLocating(false);
+        showError("Could not get location", "Allow location access for this site, or type the latitude and longitude instead.");
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+    );
+  };
+
+  /** Returns { error } or { location, geofenceRadiusMeters } for the request. Empty latitude and longitude clear the location. */
+  const readGeofence = () => {
+    const latText = String(geoLat).trim();
+    const lngText = String(geoLng).trim();
+    if (!latText && !lngText) return { geo: { lat: null, lng: null }, geofenceRadiusMeters: Number(geoRadius) || 100 };
+    const lat = Number(latText);
+    const lng = Number(lngText);
+    if (!latText || !lngText || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return { error: "Enter both latitude (-90 to 90) and longitude (-180 to 180), or leave both empty." };
+    }
+    const radius = Number(geoRadius);
+    if (!Number.isFinite(radius) || radius < 20 || radius > 2000) return { error: "Geofence radius must be between 20 and 2000 metres." };
+    return { geo: { lat, lng }, geofenceRadiusMeters: Math.round(radius) };
   };
 
   const manufacturingUnits = branches.filter(
@@ -265,11 +315,19 @@ const AddBranch = () => {
       return;
     }
 
+    const geofence = readGeofence();
+    if (geofence.error) {
+      showError("Invalid Branch Location", geofence.error);
+      return;
+    }
+
     try {
       setLoading(true);
       const currentDate = new Date().toISOString().split("T")[0];
 
       const payload = {
+        geo: geofence.geo,
+        geofenceRadiusMeters: geofence.geofenceRadiusMeters,
         name: branchName.trim(),
         branchName: branchName.trim(),
         code: branchCode.trim().toUpperCase(),
@@ -321,6 +379,9 @@ const AddBranch = () => {
     setBranchPhone(branch.phone || "");
     setBranchType(branch.branchType || "retail");
     setManufacturingUnitId(branch.manufacturingUnitId ? String(branch.manufacturingUnitId) : "");
+    setGeoLat(branch.geo && branch.geo.lat != null ? String(branch.geo.lat) : "");
+    setGeoLng(branch.geo && branch.geo.lng != null ? String(branch.geo.lng) : "");
+    setGeoRadius(String(branch.geofenceRadiusMeters || 100));
     setShowModal(true);
   };
 
@@ -348,11 +409,19 @@ const AddBranch = () => {
       return;
     }
 
+    const geofence = readGeofence();
+    if (geofence.error) {
+      showError("Invalid Branch Location", geofence.error);
+      return;
+    }
+
     try {
       setLoading(true);
       const branchId = editingBranch.id || editingBranch._id || editingBranch.docId;
 
       const updatePayload = {
+        geo: geofence.geo,
+        geofenceRadiusMeters: geofence.geofenceRadiusMeters,
         name: branchName.trim(),
         branchName: branchName.trim(),
         code: branchCode.trim().toUpperCase(),
@@ -719,6 +788,66 @@ const AddBranch = () => {
                         color: "#0f172a",
                       }}
                     />
+                  </div>
+                </div>
+
+                {/* Attendance geofence: where the shop is and how close an employee must be */}
+                <div className="printz-form-field">
+                  <label className="printz-form-label">Attendance Location (geofence)</label>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px" }}>
+                    <span style={{ fontSize: "11.5px", color: "#64748b", gridColumn: "1 / -1", marginBottom: "-4px" }}>Latitude, longitude, and how close (in metres) an employee must be</span>
+                    <div className="printz-input-wrapper-modern">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className="printz-input-clean"
+                        placeholder="Latitude e.g. 12.9716"
+                        aria-label="Latitude"
+                        value={geoLat}
+                        onChange={(e) => setGeoLat(e.target.value.replace(/[^\d.\-]/g, ""))}
+                        disabled={loading}
+                        style={{ border: "none", outline: "none", background: "transparent", width: "100%", fontSize: "13.5px", color: "#0f172a" }}
+                      />
+                    </div>
+                    <div className="printz-input-wrapper-modern">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className="printz-input-clean"
+                        placeholder="Longitude e.g. 77.5946"
+                        aria-label="Longitude"
+                        value={geoLng}
+                        onChange={(e) => setGeoLng(e.target.value.replace(/[^\d.\-]/g, ""))}
+                        disabled={loading}
+                        style={{ border: "none", outline: "none", background: "transparent", width: "100%", fontSize: "13.5px", color: "#0f172a" }}
+                      />
+                    </div>
+                    <div className="printz-input-wrapper-modern">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        className="printz-input-clean"
+                        placeholder="Radius in metres, e.g. 100"
+                        aria-label="Radius in metres"
+                        value={geoRadius}
+                        onChange={(e) => setGeoRadius(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                        disabled={loading}
+                        style={{ border: "none", outline: "none", background: "transparent", width: "100%", fontSize: "13.5px", color: "#0f172a" }}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "6px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={useMyLocation}
+                      disabled={loading || locating}
+                      style={{ ...MODAL_SECONDARY_BTN_STYLE, padding: "5px 12px", fontSize: "12.5px" }}
+                    >
+                      {locating ? "Finding location..." : "Use my current location"}
+                    </button>
+                    <span style={{ fontSize: "12px", color: "#64748b" }}>
+                      Stand inside the shop and tap this, or copy the coordinates from Google Maps. Employees can mark attendance only within the radius (20 to 2000 m, default 100 m). Leave empty if this branch does not use mobile attendance.
+                    </span>
                   </div>
                 </div>
 
@@ -1176,6 +1305,25 @@ const AddBranch = () => {
                   </div>
                 </div>
               )}
+
+              <div
+                style={{
+                  gridColumn: "1 / -1",
+                  background: "#f8fafc",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "12px",
+                  padding: "12px 14px",
+                }}
+              >
+                <div style={{ fontSize: "11.5px", fontWeight: 600, color: "#475569", textTransform: "uppercase", marginBottom: "4px" }}>
+                  Attendance Geofence
+                </div>
+                <div style={{ fontSize: "13.5px", color: "#334155" }}>
+                  {viewingBranch.geo && viewingBranch.geo.lat != null && viewingBranch.geo.lng != null
+                    ? `${viewingBranch.geo.lat}, ${viewingBranch.geo.lng} - within ${viewingBranch.geofenceRadiusMeters || 100} m`
+                    : "Not set. Mobile check-in is refused until the branch location is set."}
+                </div>
+              </div>
 
               <div
                 style={{

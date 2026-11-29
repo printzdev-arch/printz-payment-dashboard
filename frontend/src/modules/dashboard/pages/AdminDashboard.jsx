@@ -40,6 +40,7 @@ import KpiCardsRow from "../components/KpiCardsRow";
 import ModuleDashboard from "../components/ModuleDashboard";
 import GraphsRow from "../components/GraphsRow";
 import AdminTablesGrid from "../components/AdminTablesGrid";
+import CelebrationsPanel from "../components/CelebrationsPanel";
 import dashboardService from "../api/dashboardApi";
 import "../styles/dashboard.css";
 
@@ -360,7 +361,10 @@ const AdminDashboard = () => {
         )}
 
         {isModuleView ? (
-          <ModuleDashboard data={moduleData && moduleData.module === selectedDataType ? moduleData : null} isLoading={isLoading} />
+          <>
+            <ModuleDashboard data={moduleData && moduleData.module === selectedDataType ? moduleData : null} isLoading={isLoading} />
+            {selectedDataType === "employees" && <CelebrationsPanel branchId={selectedBranch} />}
+          </>
         ) : (
           <>
           {/* Important KPI Cards with old-model vibrant vertical gradient icons (7 cards for Admin overview) */}
@@ -380,6 +384,9 @@ const AdminDashboard = () => {
             selectedBranch={selectedBranch}
             branchName={currentBranchName}
           />
+
+          {/* Employee birthdays and job anniversaries (today and coming up) */}
+          <CelebrationsPanel branchId={selectedBranch} />
 
           {/* Admin 2-Row Tables & Alerts Grid */}
           <AdminTablesGrid

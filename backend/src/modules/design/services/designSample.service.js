@@ -1,6 +1,4 @@
 const crypto = require("crypto");
-const fs = require("fs");
-const path = require("path");
 const mongoose = require("mongoose");
 const jobOrderRepository = require("../../job-orders/models/JobOrder");
 const jobApprovalRepository = require("../../job-orders/models/JobApproval");
@@ -13,22 +11,20 @@ const ProductionStateService = require("../../production/services/productionStat
 const { emitJobEvent } = require("../../job-orders/services/jobEvents.emitter");
 const ErrorHelper = require("../../../utils/errors/ApiError");
 const DesignHelper = require("./DesignHelper");
+const storage = require("../../../utils/storage");
 
-function sanitizeProofFile(fileUrl, prefix = "proof") {
+/** A proof sent as a base64 data URL is saved as a file; any other value is returned unchanged. */
+async function sanitizeProofFile(fileUrl, prefix = "proof") {
   if (!fileUrl || typeof fileUrl !== "string" || !fileUrl.startsWith("data:")) {
     return fileUrl || "";
   }
   try {
     const match = fileUrl.match(/^data:([^;]+);base64,(.+)$/);
     if (!match) return fileUrl;
-    const ext = match[1].split("/")[1] || "png";
+    const ext = storage.cleanSegment(match[1].split("/")[1] || "png");
     const filename = `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const uploadDir = path.resolve(process.cwd(), "uploads", "proofs");
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-    fs.writeFileSync(path.join(uploadDir, filename), Buffer.from(match[2], "base64"));
-    return `/uploads/proofs/${filename}`;
+    const saved = await storage.save(`proofs/${filename}`, Buffer.from(match[2], "base64"), { mimeType: match[1] });
+    return saved.publicPath;
   } catch (err) {
     console.error("Error persisting base64 sample proof:", err);
     return fileUrl;
@@ -106,7 +102,7 @@ class DesignSampleService {
       versionNo,
       revisionNo: revisionCount,
       fileId: sampleData.fileId || null,
-      fileUrl: sanitizeProofFile(sampleData.fileUrl || ""),
+      fileUrl: await sanitizeProofFile(sampleData.fileUrl || ""),
       comments: sampleData.comments || "",
       status: "DRAFT",
     });
@@ -134,7 +130,7 @@ class DesignSampleService {
     }
 
     if (sampleData.comments !== undefined) sample.comments = sampleData.comments;
-    if (sampleData.fileUrl !== undefined) sample.fileUrl = sanitizeProofFile(sampleData.fileUrl);
+    if (sampleData.fileUrl !== undefined) sample.fileUrl = await sanitizeProofFile(sampleData.fileUrl);
     if (sampleData.fileId !== undefined) sample.fileId = sampleData.fileId;
 
     await sample.save();
@@ -922,7 +918,7 @@ class DesignSampleService {
       );
     }
 
-    const fileUrl = sanitizeProofFile(data.fileUrl || job.designProofUrl || "");
+    const fileUrl = await sanitizeProofFile(data.fileUrl || job.designProofUrl || "");
     if (!fileUrl) {
       throw ErrorHelper.badRequest("Attach the proof file before submitting it for approval.");
     }

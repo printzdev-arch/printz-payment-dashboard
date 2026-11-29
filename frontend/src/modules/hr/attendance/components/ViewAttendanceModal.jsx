@@ -1,5 +1,12 @@
 import React from "react";
-import { X, Clock, Calendar, CheckCircle2, AlertTriangle, ShieldCheck } from "lucide-react";
+import { X, Clock, Calendar, CheckCircle2, AlertTriangle, ShieldCheck, MapPin } from "lucide-react";
+
+// Only the location-checked sources are listed; manager and system entries show nothing here
+const SOURCE_LABEL = {
+  WHATSAPP_LINK: "WhatsApp link",
+  BRANCH_QR: "Branch QR",
+  MOBILE_APP: "Mobile app",
+};
 
 export default function ViewAttendanceModal({ isOpen, onClose, record }) {
   if (!isOpen || !record) return null;
@@ -89,6 +96,35 @@ export default function ViewAttendanceModal({ isOpen, onClose, record }) {
               </div>
             </div>
           </div>
+
+          {/* How the punches were marked, and where the phone was (only for link / QR / app punches) */}
+          {(record.checkInLocation || record.checkOutLocation || SOURCE_LABEL[record.source]) && (
+            <div style={{ padding: "12px", border: "1px solid #e2e8f0", borderRadius: "8px" }}>
+              <div style={{ fontSize: "12px", fontWeight: 700, color: "#0f172a", marginBottom: "6px", display: "flex", alignItems: "center", gap: "6px" }}>
+                <MapPin size={14} color="#059669" />
+                <span>How it was marked</span>
+                {SOURCE_LABEL[record.source] && (
+                  <span style={{ marginLeft: "auto", fontWeight: 600, fontSize: "11.5px", color: "#047857", background: "#ecfdf5", border: "1px solid #a7f3d0", padding: "1px 8px", borderRadius: "999px" }}>
+                    {SOURCE_LABEL[record.source]}
+                  </span>
+                )}
+              </div>
+              {[["Check-in", record.checkInLocation], ["Check-out", record.checkOutLocation]].map(
+                ([label, loc]) =>
+                  loc && (
+                    <div key={label} style={{ fontSize: "12px", color: "#475569", display: "flex", justifyContent: "space-between", gap: "10px", padding: "3px 0", flexWrap: "wrap" }}>
+                      <span>
+                        {label}: {loc.distanceMeters != null ? `${loc.distanceMeters} m from the branch` : "location recorded"}
+                        {loc.accuracyMeters != null ? ` (GPS accuracy ${loc.accuracyMeters} m)` : ""}
+                      </span>
+                      <a href={`https://www.google.com/maps?q=${loc.lat},${loc.lng}`} target="_blank" rel="noreferrer" style={{ color: "#2563eb" }}>
+                        View on map
+                      </a>
+                    </div>
+                  )
+              )}
+            </div>
+          )}
 
           {/* Permissions section if any */}
           {((record.permissions && record.permissions.length > 0) || record.permission) && (

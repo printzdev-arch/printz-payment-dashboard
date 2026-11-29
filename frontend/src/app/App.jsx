@@ -93,6 +93,7 @@ import {
   DailyAttendancePage,
   AttendancePermissionsPage,
   AttendanceReportsPage,
+  CheckInPage,
   BranchShiftsPage,
 } from "../modules/hr/attendance";
 
@@ -299,7 +300,7 @@ const AppContent = () => {
           path="/admin-dashboard"
           element={
             <PrivateRoute
-              roles={["admin"]}
+              roles={["admin", "super_admin"]}
               component={() => (
                 <AdminLayout>
                   <AdminDashboardPage />
@@ -1485,6 +1486,9 @@ const AppContent = () => {
         />
 
         {/* 10. Public QR Self-Service Registration */}
+        {/* Public mobile check-in (no login): personal WhatsApp link and branch QR */}
+        <Route path="/checkin/qr/:qrToken" element={<CheckInPage />} />
+        <Route path="/checkin/:token" element={<CheckInPage />} />
         <Route path="/jobflow/qr-request" element={<BranchQrCustomerForm />} />
         <Route path="/customer-register" element={<BranchQrCustomerForm />} />
         <Route path="/v3/customer-register" element={<BranchQrCustomerForm />} />

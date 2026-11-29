@@ -76,6 +76,9 @@ const {
   dailyAttendanceRoutes,
   attendancePermissionRoutes,
 } = require("../modules/attendance/routes");
+const attendanceGeoRoutes = require("../modules/attendance/routes/attendanceGeo.routes");
+const attendanceMeRoutes = require("../modules/attendance/routes/attendanceMe.routes");
+const attendanceGeoPublicRoutes =require("../modules/attendance/routes/attendanceGeoPublic.routes");
 
 // Sale Order (Branch -> Manufacturing Unit)
 const { saleOrderRoutes, mfgRoutes } = require("../modules/sale-orders/routes");
@@ -136,6 +139,7 @@ const MOUNTS = [
   [["/day-end"], require("../modules/day-end/routes/dayEnd.routes")],
 
   // Public & customer portal
+  [["/public/attendance"], attendanceGeoPublicRoutes],
   [["/public"], publicRoutes],
   [["/customer"], customerPortalRoutes],
   [["/estimates"], estimateRoutes],
@@ -171,6 +175,8 @@ const MOUNTS = [
   [["/dashboards", "/dashboard"], dashboardRoutes],
   [["/attendance-policies"], attendancePolicyRoutes],
   [["/holiday-calendars"], holidayCalendarRoutes],
+  [["/attendance/geo"], attendanceGeoRoutes],
+  [["/attendance/me"], attendanceMeRoutes],
   [["/attendance/permissions"], attendancePermissionRoutes],
   [["/attendance"], dailyAttendanceRoutes],
   [["/salary"], salaryRoutes],

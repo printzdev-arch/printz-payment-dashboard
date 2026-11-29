@@ -1,21 +1,16 @@
 const path = require("path");
-const fs = require("fs");
 const asyncHandler = require("../../../utils/helpers/asyncHandler");
 const ResponseHelper = require("../../../utils/helpers/ApiResponseHelper");
 const DesignSampleService = require("../services/designSample.service");
+const storage = require("../../../utils/storage");
 
-const saveUploadedFile = (file) => {
+const saveUploadedFile = async (file) => {
   if (!file) return { fileId: null, fileUrl: null };
-  const uploadRoot = path.resolve(process.cwd(), "uploads");
-  if (!fs.existsSync(uploadRoot)) {
-    fs.mkdirSync(uploadRoot, { recursive: true });
-  }
-  const ext = path.extname(file.originalname || "") || ".png";
-  const filename = `sample-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
-  const targetPath = path.join(uploadRoot, filename);
+  const ext = storage.cleanSegment(path.extname(file.originalname || "").replace(".", "") || "png");
+  const filename = `sample-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   if (file.buffer) {
-    fs.writeFileSync(targetPath, file.buffer);
-    return { fileId: filename, fileUrl: `/uploads/${filename}` };
+    const saved = await storage.save(`samples/${filename}`, file.buffer, { mimeType: file.mimetype });
+    return { fileId: filename, fileUrl: saved.publicPath };
   }
   return { fileId: file.filename || null, fileUrl: file.filename ? `/uploads/${file.filename}` : null };
 };
@@ -24,7 +19,7 @@ const saveUploadedFile = (file) => {
  * Design Samples & Approvals Controller
  */
 const uploadSample = asyncHandler(async (req, res) => {
-  let { fileId, fileUrl } = saveUploadedFile(req.file);
+  let { fileId, fileUrl } = await saveUploadedFile(req.file);
   const sampleData = {
     ...req.body,
     fileId: fileId || req.body.fileId,
@@ -36,7 +31,7 @@ const uploadSample = asyncHandler(async (req, res) => {
 });
 
 const patchSample = asyncHandler(async (req, res) => {
-  let { fileId, fileUrl } = saveUploadedFile(req.file);
+  let { fileId, fileUrl } = await saveUploadedFile(req.file);
   const sampleData = {
     ...req.body,
     ...(fileId && { fileId }),

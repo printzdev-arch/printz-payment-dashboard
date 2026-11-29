@@ -1,8 +1,8 @@
 const path = require("path");
-const fs = require("fs");
 const crypto = require("crypto");
 const attachmentRepository = require("../models/Attachment");
 const ErrorHelper = require("../../../utils/errors/ApiError");
+const storage = require("../../../utils/storage");
 
 const ALLOWED_EXTENSIONS = new Set([
   "pdf",
@@ -20,14 +20,9 @@ const ALLOWED_EXTENSIONS = new Set([
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
 
-const UPLOAD_ROOT = path.resolve(process.cwd(), "uploads");
-
 class AttachmentService {
   constructor(repository = attachmentRepository) {
     this.repository = repository;
-    if (!fs.existsSync(UPLOAD_ROOT)) {
-      fs.mkdirSync(UPLOAD_ROOT, { recursive: true });
-    }
   }
 
   /**
@@ -71,18 +66,14 @@ class AttachmentService {
       };
     }
 
-    // Storage key: <entityType>/<entityId>/<uuid>-<fileName>
+    // Storage key: <entityType>/<entityId>/<uuid>-<fileName>. entityType and entityId come from the request, so
+    // they are cleaned: they must never add "../" parts to where the file is written.
     const uuid = crypto.randomUUID();
     const sanitizedFileName = path.basename(fileName).replace(/[^a-zA-Z0-9._-]/g, "_");
-    const storageKey = `${entityType}/${entityId}/${uuid}-${sanitizedFileName}`;
+    const storageKey = `${storage.cleanSegment(entityType)}/${storage.cleanSegment(entityId)}/${uuid}-${sanitizedFileName}`;
 
-    // Write file to local disk
-    const targetFilePath = path.join(UPLOAD_ROOT, storageKey);
-    const targetDir = path.dirname(targetFilePath);
-    if (!fs.existsSync(targetDir)) {
-      fs.mkdirSync(targetDir, { recursive: true });
-    }
-    fs.writeFileSync(targetFilePath, fileBuffer);
+    // Write the file to the active storage (local disk or the NAS)
+    const saved = await storage.save(storageKey, fileBuffer, { mimeType });
 
     const attachment = await this.repository.create({
       entityType: String(entityType).trim(),
@@ -91,8 +82,8 @@ class AttachmentService {
       mimeType: mimeType || "application/octet-stream",
       size,
       checksum,
-      storageProvider: "LOCAL",
-      storageKey,
+      storageProvider: saved.provider,
+      storageKey: saved.storageKey,
       uploadedBy,
       uploadedAt: new Date(),
     });
@@ -112,26 +103,24 @@ class AttachmentService {
     return attachment;
   }
 
-  async getAttachmentFilePath(id) {
+  /** The attachment and its file as { stream, size }, read from the storage that holds it. */
+  async openAttachment(id) {
     const attachment = await this.getAttachmentById(id);
-    const filePath = path.join(UPLOAD_ROOT, attachment.storageKey);
-    if (!fs.existsSync(filePath)) {
+    const file = await storage.open(attachment.storageKey, attachment.storageProvider);
+    if (!file) {
       throw ErrorHelper.notFound("Attached file not found on storage");
     }
-    return { attachment, filePath };
+    return { attachment, file };
   }
 
   async deleteAttachment(id, userId = null) {
     const attachment = await this.getAttachmentById(id);
 
-    // Delete file from disk
-    const filePath = path.join(UPLOAD_ROOT, attachment.storageKey);
-    if (fs.existsSync(filePath)) {
-      try {
-        fs.unlinkSync(filePath);
-      } catch (err) {
-        console.warn("[AttachmentService] Could not unlink file:", err.message);
-      }
+    // Delete the file from the storage that holds it
+    try {
+      await storage.remove(attachment.storageKey, attachment.storageProvider);
+    } catch (err) {
+      console.warn("[AttachmentService] Could not delete file:", err.message);
     }
 
     const deleted = await this.repository.deleteById(id);

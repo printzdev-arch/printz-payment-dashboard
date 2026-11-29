@@ -244,7 +244,7 @@ class DailyAttendanceService {
    * Stage 3: Branch Manager Check-In Action (Web & Mobile App)
    * Records morning check-in for an employee belonging to the manager's branch
    */
-  async recordCheckIn(data, actorId, authContext = {}) {
+  async recordCheckIn(data, actorId, authContext = {}, options = {}) {    // options.location is set only by the server's own geofenced check-in flow, never from a request body
     let {
       employeeId,
       branchId,
@@ -327,6 +327,7 @@ class DailyAttendanceService {
       record.calculationStatus = calculation.calculationStatus;
       record.calculatedAt = calculation.calculatedAt;
       record.source = source || "WEB_MOBILE";
+      if (options.location) record.checkInLocation = options.location;
       if (!record.policySnapshot) {
         record.policySnapshot = this._createPolicySnapshot(effectivePolicy);
       }
@@ -370,6 +371,7 @@ class DailyAttendanceService {
       paidWorkingHours: calculation.paidWorkingHours || 0,
       status: calculation.status,
       source: source || "WEB_MOBILE",
+      checkInLocation: options.location || null,
       lateArrival: calculation.lateArrival,
       lateMinutes: calculation.lateMinutes || 0,
       earlyCheckout: false,
@@ -397,7 +399,7 @@ class DailyAttendanceService {
    * Stage 3 & 4: Branch Manager Check-Out Action & Auto Calculation (Web & Mobile App)
    * Records evening check-out for an employee and calculates final status and overtime
    */
-  async recordCheckOut(data, actorId, authContext = {}) {
+  async recordCheckOut(data, actorId, authContext = {}, options = {}) {
     let {
       employeeId,
       branchId,
@@ -481,6 +483,7 @@ class DailyAttendanceService {
       record.calculationStatus = calculation.calculationStatus;
       record.calculatedAt = calculation.calculatedAt;
       record.source = source || "WEB_MOBILE";
+      if (options.location) record.checkOutLocation = options.location;
       if (!record.policySnapshot) {
         record.policySnapshot = this._createPolicySnapshot(effectivePolicy);
       }
@@ -524,6 +527,7 @@ class DailyAttendanceService {
       paidWorkingHours: calculation.paidWorkingHours || 0,
       status: calculation.status,
       source: source || "WEB_MOBILE",
+      checkOutLocation: options.location || null,
       lateArrival: false,
       lateMinutes: 0,
       earlyCheckout: calculation.earlyCheckout,

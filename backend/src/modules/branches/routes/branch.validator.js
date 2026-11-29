@@ -11,6 +11,9 @@ const optionalRules = [
   rules.mobileRule("phone", "Phone number", { required: false }),
   rules.safeTextRule("address", "Address", { max: 500 }),
   body("isActive").optional().isBoolean().withMessage("isActive must be true or false."),
+  body("geo.lat").optional({ nullable: true, checkFalsy: true }).isFloat({ min: -90, max: 90 }).withMessage("Latitude must be between -90 and 90."),
+  body("geo.lng").optional({ nullable: true, checkFalsy: true }).isFloat({ min: -180, max: 180 }).withMessage("Longitude must be between -180 and 180."),
+  body("geofenceRadiusMeters").optional({ nullable: true, checkFalsy: true }).isInt({ min: 20, max: 2000 }).withMessage("Geofence radius must be between 20 and 2000 metres."),
 ];
 
 const createBranchValidator = [

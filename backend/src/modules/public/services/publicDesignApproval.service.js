@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const path = require("path");
-const fs = require("fs");
+const storage = require("../../../utils/storage");
 const DesignApprovalToken = require("../../design/models/DesignApprovalToken");
 const jobOrderRepository = require("../../job-orders/models/JobOrder");
 const jobSampleRepository = require("../../design/models/JobSample");
@@ -103,7 +103,8 @@ class PublicDesignApprovalService {
   }
 
   /**
-   * Get file path or buffer for artwork file
+   * Open the artwork file of the sample as { file: { stream, size }, mimeType }.
+   * The sample's fileUrl is `/uploads/<key>`; the file may be on the local disk or on the NAS.
    */
   static async getArtworkFile(rawToken) {
     const { sample } = await this.validateToken(rawToken);
@@ -116,23 +117,10 @@ class PublicDesignApprovalService {
       return "image/png";
     };
 
-    if (sample.fileUrl && fs.existsSync(sample.fileUrl)) {
-      return {
-        filePath: sample.fileUrl,
-        mimeType: getMime(sample.fileUrl),
-      };
-    }
-
-    // Check uploads directory for relative path
-    const uploadRoot = path.resolve(process.cwd(), "uploads");
-    if (sample.fileUrl) {
-      const candidate = path.join(uploadRoot, path.basename(sample.fileUrl));
-      if (fs.existsSync(candidate)) {
-        return {
-          filePath: candidate,
-          mimeType: getMime(candidate),
-        };
-      }
+    const key = storage.normalizeKey(sample.fileUrl);
+    if (key) {
+      const file = await storage.open(key);
+      if (file) return { file, mimeType: getMime(key) };
     }
 
     throw ErrorHelper.notFound("Artwork file preview is not available on this server.");

@@ -47,7 +47,7 @@ printz_logavasu/
 
 ### Prerequisites
 - **Node.js** 18 or newer
-- **MongoDB**: a local server (`mongodb://127.0.0.1:27017/printz_db`) or a MongoDB Atlas connection string.
+- **MongoDB**: a local server (`mongodb://127.0.0.1:27017/printz_accounts`) or a MongoDB Atlas connection string.
   Use a **replica set** (Atlas always is) so multi-document operations such as branch delete run in a transaction. On a standalone server the app still works, without the transaction.
 
 ### 1. Backend

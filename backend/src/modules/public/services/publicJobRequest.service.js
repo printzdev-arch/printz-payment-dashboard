@@ -9,6 +9,7 @@ const CustomerRequest = require("../../customers/models/CustomerRequest");
 const CustomerMatchingService = require("../../customers/services/customerMatching.service");
 const numberSequenceService = require("../../number-sequences/services/numberSequence.service");
 const ErrorHelper = require("../../../utils/errors/ApiError");
+const attachmentService = require("../../attachments/services/attachment.service");
 const { emitJobEvent } = require("../../job-orders/services/jobEvents.emitter");
 
 class PublicJobRequestService {
@@ -255,15 +256,34 @@ class PublicJobRequestService {
     // 7. Attach uploaded files or reference attachments if provided
     const attachmentsToSave = [...(dto.attachments || [])];
 
+    // The upload middleware keeps files in memory (no path or filename), so each file is saved through the
+    // attachment service. A file that cannot be saved (for example a type that is not allowed) is skipped and
+    // reported, and does not fail a job that already exists.
+    const skippedFiles = [];
     if (Array.isArray(uploadedFiles) && uploadedFiles.length > 0) {
       for (const f of uploadedFiles) {
-        attachmentsToSave.push({
-          fileName: f.originalname || f.filename || "artwork",
-          fileUrl: f.path || `/uploads/${f.filename}`,
-          mimeType: f.mimetype || "application/octet-stream",
-          fileSize: f.size || 0,
-          fileCategory: "CUSTOMER_SAMPLE",
-        });
+        try {
+          const att = await attachmentService.uploadAttachment({
+            fileBuffer: f.buffer,
+            fileName: f.originalname || "artwork",
+            mimeType: f.mimetype,
+            size: f.size,
+            entityType: "JOB_ORDER",
+            entityId: String(createdJob._id),
+            uploadedBy: null,
+          });
+          attachmentsToSave.push({
+            fileName: att.fileName,
+            fileUrl: `/uploads/${att.storageKey}`,
+            attachmentId: att._id,
+            mimeType: att.mimeType,
+            fileSize: att.size,
+            fileCategory: "CUSTOMER_SAMPLE",
+          });
+        } catch (uploadErr) {
+          console.warn(`Could not save customer artwork "${f.originalname}":`, uploadErr.message);
+          skippedFiles.push(f.originalname || "artwork");
+        }
       }
     }
 
@@ -343,6 +363,7 @@ class PublicJobRequestService {
         mobile: customer.mobile,
       },
       createdAt: createdJob.createdAt,
+      skippedFiles,
       message: `Your job request has been received under reference #${createdJob.jobNo}. Our team will review your specifications and generate an estimate.`,
     };
   }

@@ -8,6 +8,7 @@ import EmployeeFilters from "../components/EmployeeFilters";
 import AccessControlNav from "../components/AccessControlNav";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeForm from "../components/EmployeeForm";
+import EmployeeBulkImport from "../components/EmployeeBulkImport";
 import EmployeeDetailsModal from "../components/EmployeeDetailsModal";
 import "../styles/employees.css";
 import canDo from "../../../../shared/utils/permissions";
@@ -42,6 +43,8 @@ export default function EmployeesPage() {
 
   // null = closed, { employee, startWithLogin } = open (employee null means add)
   const [formState, setFormState] = useState(null);
+  const [addTab, setAddTab] = useState("single"); // Add employee dialog: "single" or "bulk" (CSV import)
+  const [bulkBusy, setBulkBusy] = useState(false); // a bulk import is running: the dialog must stay open
   const [saving, setSaving] = useState(false);
   const [deactivating, setDeactivating] = useState(null); // employee being deactivated
   const [deactivateForm, setDeactivateForm] = useState({ reason: "", leftCompany: false });
@@ -188,7 +191,14 @@ export default function EmployeesPage() {
         <div className="emp-header-actions">
           {canManageRoles && <AccessControlNav />}
           {canDo("employees", "create") && (
-            <button type="button" className="emp-btn emp-btn-primary" onClick={() => setFormState({ employee: null, startWithLogin: false })}>
+            <button
+              type="button"
+              className="emp-btn emp-btn-primary"
+              onClick={() => {
+                setAddTab("single");
+                setFormState({ employee: null, startWithLogin: false });
+              }}
+            >
               <Plus size={15} /> Add employee
             </button>
           )}
@@ -243,22 +253,36 @@ export default function EmployeesPage() {
       )}
 
       {formState && (
-        <div className="emp-overlay" onClick={() => !saving && setFormState(null)}>
-          <div className="emp-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="emp-overlay" onClick={() => !saving && !bulkBusy && setFormState(null)}>
+          <div className={`emp-modal${!formState.employee && addTab === "bulk" ? " emp-modal-wide" : ""}`} onClick={(e) => e.stopPropagation()}>
             <div className="emp-modal-header">
               <h2>{formState.employee ? `Edit ${formState.employee.name}` : "Add employee"}</h2>
+              {!formState.employee && (
+                <div className="emp-tabs" role="tablist" aria-label="How to add employees">
+                  <button type="button" role="tab" aria-selected={addTab === "single"} className={`emp-tab${addTab === "single" ? " active" : ""}`} onClick={() => setAddTab("single")} disabled={bulkBusy}>
+                    One employee
+                  </button>
+                  <button type="button" role="tab" aria-selected={addTab === "bulk"} className={`emp-tab${addTab === "bulk" ? " active" : ""}`} onClick={() => setAddTab("bulk")} disabled={saving}>
+                    Bulk import (Excel / CSV)
+                  </button>
+                </div>
+              )}
             </div>
-            <EmployeeForm
-              employee={formState.employee}
-              branches={branches}
-              roles={roles}
-              lockedBranchId={lockedBranchId}
-              canCreateLogin
-              startWithLogin={formState.startWithLogin}
-              saving={saving}
-              onSubmit={save}
-              onCancel={() => setFormState(null)}
-            />
+            {!formState.employee && addTab === "bulk" ? (
+              <EmployeeBulkImport branches={branches} onImported={load} onBusyChange={setBulkBusy} onClose={() => setFormState(null)} />
+            ) : (
+              <EmployeeForm
+                employee={formState.employee}
+                branches={branches}
+                roles={roles}
+                lockedBranchId={lockedBranchId}
+                canCreateLogin
+                startWithLogin={formState.startWithLogin}
+                saving={saving}
+                onSubmit={save}
+                onCancel={() => setFormState(null)}
+              />
+            )}
           </div>
         </div>
       )}

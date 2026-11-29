@@ -228,5 +228,32 @@ export const attendanceApi = {
   },
 };
 
+// ─── Geofenced check-in (staff side) ─────────────────────────────────────────
+attendanceApi.geoSendLinks = async (branchId, employeeIds) => {
+  const res = await api.post("/attendance/geo/send-links", { branchId, employeeIds });
+  return res.data?.data;
+};
+attendanceApi.geoGetBranchQr = async (branchId) => {
+  const res = await api.get("/attendance/geo/branch-qr", { params: { branchId } });
+  return res.data?.data;
+};
+attendanceApi.geoResetBranchQr = async (branchId) => {
+  const res = await api.post("/attendance/geo/branch-qr/reset", { branchId });
+  return res.data?.data;
+};
+attendanceApi.geoListEvents = async (branchId, params = {}) => {
+  const res = await api.get("/attendance/geo/events", { params: { branchId, ...params } });
+  return res.data?.data || [];
+};
+
+// ─── Geofenced check-in (public pages: personal link and branch QR; no login) ─
+export const publicCheckInApi = {
+  linkContext: async (token) => (await api.get(`/public/attendance/link/${encodeURIComponent(token)}`)).data?.data,
+  linkPunch: async (token, body) => (await api.post(`/public/attendance/link/${encodeURIComponent(token)}/punch`, body)).data?.data,
+  qrContext: async (qrToken) => (await api.get(`/public/attendance/qr/${encodeURIComponent(qrToken)}`)).data?.data,
+  qrLookup: async (qrToken, body) => (await api.post(`/public/attendance/qr/${encodeURIComponent(qrToken)}/lookup`, body)).data?.data,
+  qrPunch: async (qrToken, body) => (await api.post(`/public/attendance/qr/${encodeURIComponent(qrToken)}/punch`, body)).data?.data,
+};
+
 export const getDefaultBranchId = attendanceApi.getDefaultBranchId;
 export default attendanceApi;

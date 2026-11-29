@@ -5,6 +5,7 @@ const {
   getActor,
 } = require("../services");
 const { asyncHandler, ResponseHelper } = require("../../../utils");
+const storage = require("../../../utils/storage");
 
 const idempotencyKey = (req) => req.headers["idempotency-key"] || req.headers["x-idempotency-key"] || null;
 
@@ -104,10 +105,10 @@ const printFinish = asyncHandler(async (req, res) => {
 });
 
 const printFile = asyncHandler(async (req, res) => {
-  const { attachment, filePath } = await saleOrderWorkflowService.getPrintFile(req.params.id, req.params.v, getActor(req));
+  const { attachment, file } = await saleOrderWorkflowService.getPrintFile(req.params.id, req.params.v, getActor(req));
   // The browser can only read the file name from this header if it is exposed
   res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
-  return res.download(filePath, attachment.fileName);
+  return storage.sendFile(res, file, { fileName: attachment.fileName });
 });
 
 const dispatch = asyncHandler(async (req, res) => {

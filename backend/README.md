@@ -67,7 +67,7 @@ backend/
 
 ### 1. Prerequisites
 - **Node.js**: v18.0.0 or higher
-- **MongoDB**: Local MongoDB instance (`mongodb://127.0.0.1:27017/printz_db`) or MongoDB Atlas URI
+- **MongoDB**: Local MongoDB instance (`mongodb://127.0.0.1:27017/printz_accounts`) or MongoDB Atlas URI
 
 ### 2. Installation
 ```bash
@@ -85,14 +85,17 @@ Configure your `.env` variables:
 ```env
 PORT=5000
 NODE_ENV=development
-MONGODB_URI=mongodb://127.0.0.1:27017/printz_db
+MONGODB_URI=mongodb://127.0.0.1:27017/printz_accounts
 JWT_ACCESS_SECRET=your_jwt_access_secret_min_32_characters_here
 JWT_REFRESH_SECRET=your_jwt_refresh_secret_min_32_characters_here
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=30d
 CORS_ORIGINS=http://localhost:3000,http://localhost:5173
 UPLOAD_DIR=uploads
+STORAGE_PROVIDER=local
 ```
+
+**File storage.** `STORAGE_PROVIDER=local` keeps new uploads in `UPLOAD_DIR`. `STORAGE_PROVIDER=synology` stores new uploads in a Synology NAS folder through the DSM File Station API, using `SYNOLOGY_BASE_URL`, `SYNOLOGY_USERNAME`, `SYNOLOGY_PASSWORD` and `SYNOLOGY_ROOT_PATH` (see `.env.example`). Files uploaded earlier stay on the local disk and keep working; every file is still reached at `/uploads/<key>`. Run `npm run storage:test` to check the connection (it saves, reads back and deletes a small test file).
 
 ### 4. Database setup
 There is no seed data. Indexes are created automatically when the server starts, and the app works from whatever is in the database. Create the first admin user as described in the root [README](../README.md#3-create-the-first-admin), then add branches, staff and master data from the UI.

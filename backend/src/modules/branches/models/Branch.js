@@ -50,6 +50,20 @@ const branchSchema = new mongoose.Schema(
       ref: "Branch",
       default: null,
     },
+    // Where the shop is. Attendance marked from the check-in link or the branch QR is accepted only inside
+    // geofenceRadiusMeters of this point. lat/lng stay null until an admin sets them.
+    geo: {
+      lat: { type: Number, default: null, min: -90, max: 90 },
+      lng: { type: Number, default: null, min: -180, max: 180 },
+    },
+    geofenceRadiusMeters: {
+      type: Number,
+      default: 100,
+      min: [20, "Geofence radius must be at least 20 metres."],
+      max: [2000, "Geofence radius cannot be more than 2000 metres."],
+    },
+    // Changing this number makes every printed branch QR code stop working (use it if a QR photo leaks)
+    attendanceQrVersion: { type: Number, default: 1 },
   },
   {
     timestamps: true,
@@ -66,6 +80,11 @@ const branchSchema = new mongoose.Schema(
           phone: ret.phone || "",
           branchType: ret.branchType || "retail",
           manufacturingUnitId: ret.manufacturingUnitId || null,
+          geo: {
+            lat: ret.geo && ret.geo.lat !== undefined ? ret.geo.lat : null,
+            lng: ret.geo && ret.geo.lng !== undefined ? ret.geo.lng : null,
+          },
+          geofenceRadiusMeters: ret.geofenceRadiusMeters || 100,
           createdAt: ret.createdAt,
           updatedAt: ret.updatedAt,
         };

@@ -54,6 +54,16 @@ export const employeesApi = {
     return res.data?.data || res.data;
   },
 
+  /**
+   * Bulk import from CSV rows. With dryRun the rows are only checked; otherwise every valid row is created.
+   * Returns { dryRun, total, validCount, createdCount, failedCount, results: [{ rowNumber, name, status, errors, employeeCode }] }.
+   * An import of a few rows can take a while on a slow connection, so the usual 30 s limit is raised.
+   */
+  bulkImport: async (rows, { dryRun = false } = {}) => {
+    const res = await api.post("/employees/bulk", { rows, dryRun }, { timeout: 120000 });
+    return res.data?.data || res.data;
+  },
+
   /** Uploads the government ID proof file (JPG, PNG or PDF, up to 500 KB) for an employee. */
   uploadIdProof: async (id, file) => {
     const form = new FormData();

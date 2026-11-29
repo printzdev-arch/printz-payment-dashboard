@@ -47,7 +47,7 @@ const registerConnectionListeners = () => {
 const connectDB = async () => {
   registerConnectionListeners();
 
-  const uri = env.MONGODB_URI || env.MONGO_URI || "mongodb://127.0.0.1:27017/newprintz_db";
+  const uri = env.MONGODB_URI || env.MONGO_URI || "mongodb://127.0.0.1:27017/printz_accounts";
 
   try {
     const conn = await mongoose.connect(uri, {

@@ -350,7 +350,7 @@ async function getPrintFile(id, versionNo, actor) {
     throw err(409, "PRINT_FILE_NOT_APPROVED", "Only the print file of the approved version can be downloaded.");
   }
   if (!design.printFileAttachmentId) throw err(404, "NOT_FOUND", "This version has no print file.");
-  return attachmentService.getAttachmentFilePath(design.printFileAttachmentId);
+  return attachmentService.openAttachment(design.printFileAttachmentId);
 }
 
 /* ----------------------------------------------------------------- dispatch */

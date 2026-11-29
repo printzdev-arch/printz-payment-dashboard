@@ -1,6 +1,7 @@
 const attachmentService = require("../services/attachment.service");
 const { asyncHandler, ResponseHelper } = require("../../../utils");
 const ErrorHelper = require("../../../utils/errors/ApiError");
+const storage = require("../../../utils/storage");
 
 const uploadAttachment = asyncHandler(async (req, res) => {
   if (!req.file) {
@@ -48,11 +49,14 @@ const getAttachments = asyncHandler(async (req, res) => {
 const getAttachmentUrl = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { download } = req.query;
-  const { attachment, filePath } = await attachmentService.getAttachmentFilePath(id);
+  const { attachment, file } = await attachmentService.openAttachment(id);
 
   if (download === "true" || download === "1") {
-    return res.download(filePath, attachment.fileName);
+    return storage.sendFile(res, file, { fileName: attachment.fileName });
   }
+
+  // Only metadata is wanted here; the file was opened just to confirm it exists
+  file.stream.destroy();
 
   // Return download URL info along with metadata
   const host = req.get("host");
