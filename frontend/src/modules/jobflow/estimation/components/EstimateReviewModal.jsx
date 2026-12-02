@@ -131,7 +131,7 @@ export const EstimateReviewModal = ({ isOpen, onClose, estimate, onApprove, view
     amount: Number(svc.total || (Number(svc.quantity || defaultQty) * Number(svc.unitPrice || 0))),
   }));
 
-  const items = hasFinishingInBase ? baseItems : [...baseItems, ...finishingItems];
+  const items = baseItems;
 
   const itemsSubtotal = items.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
   const fullFinalCost = itemsSubtotal > 0 ? itemsSubtotal : Math.max(
@@ -257,55 +257,24 @@ export const EstimateReviewModal = ({ isOpen, onClose, estimate, onApprove, view
               <div><span style={{ color: "#1e293b" }}>Job No:</span> <strong>{jobNo}</strong></div>
               <div><span style={{ color: "#1e293b" }}>Customer:</span> <strong>{customerName}</strong></div>
               <div><span style={{ color: "#1e293b" }}>Phone:</span> {phone}</div>
-              <div><span style={{ color: "#1e293b" }}>Job Type:</span> {jobType}</div>
+              <div><span style={{ color: "#1e293b" }}>Job Type:</span> <strong>{rawJob.items?.[0]?.jobType || jobType}</strong></div>
               <div><span style={{ color: "#1e293b" }}>Branch:</span> {branch}</div>
-            </div>
-          </div>
-
-          {/* Job Order Specifications Bar (Clean specs without price duplication) */}
-          <div className="jf-card" style={{ marginBottom: "1.25rem", padding: "1rem", border: "1px solid #cbd5e1" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
-              <h3 className="jf-card-title" style={{ fontSize: "0.95rem", margin: 0 }}>
-                Job Specifications
-              </h3>
-              {finishingServicesList.length > 0 && (
-                <span className="jf-badge jf-badge-green" style={{ fontSize: "0.75rem" }}>
-                  {finishingServicesList.length} Finishing Service(s) Required
-                </span>
-              )}
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "0.75rem", background: "#f8fafc", padding: "0.75rem", borderRadius: "6px", border: "1px solid var(--jf-border)", fontSize: "0.8125rem" }}>
-              <div><span style={{ color: "#1e293b" }}>Product:</span> <strong>{specs.productType || rawJob.productType || "Brochures"}</strong></div>
-              <div><span style={{ color: "#1e293b" }}>Paper:</span> <strong>{specs.paperType || "Art Card"} {specs.paperGsm || "260 gsm"}</strong></div>
-              <div><span style={{ color: "#1e293b" }}>Size:</span> <strong>{specs.size || "A4 (210 x 297 mm)"}</strong></div>
-              <div><span style={{ color: "#1e293b" }}>Color & Sides:</span> <strong>{specs.color || "Full Color"} ({specs.printingSide || "Double Sided"})</strong></div>
-            </div>
-
-            {finishingServicesList.length > 0 && (
-              <div style={{ marginTop: "0.75rem", display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", fontSize: "0.8125rem" }}>
-                <span style={{ color: "#1e293b", fontWeight: 600 }}>Finishing Required:</span>
-                {finishingServicesList.map((svc, idx) => (
-                  <span
-                    key={svc.id || idx}
-                    style={{
-                      background: "#e0f2fe",
-                      color: "#0369a1",
-                      border: "1px solid #bae6fd",
-                      padding: "2px 8px",
-                      borderRadius: "4px",
-                      fontSize: "0.75rem",
-                      fontWeight: 600,
-                    }}
-                  >
-                    {svc.name} {svc.config ? `(${svc.config})` : ""}
-                  </span>
-                ))}
+              <div>
+                <span style={{ color: "#1e293b" }}>Priority:</span>{" "}
+                <strong>{rawJob.priority === "URGENT" ? "Urgent" : "Normal"}</strong>
+                {rawJob.priority === "URGENT" && Number(rawJob.urgentCharge || 0) > 0 && (
+                  <span style={{ color: "#dc2626", fontWeight: 600 }}> (+₹{Number(rawJob.urgentCharge).toFixed(2)})</span>
+                )}
               </div>
-            )}
+              <div>
+                <span style={{ color: "#1e293b" }}>Delivery Type:</span> <strong>{rawJob.deliveryMethod || "Branch Counter Self-Pickup"}</strong>
+                {Number(rawJob.deliveryCharge || 0) > 0 && (
+                  <span style={{ color: "#059669", fontWeight: 600 }}> (+₹{Number(rawJob.deliveryCharge).toFixed(2)})</span>
+                )}
+              </div>
+            </div>
           </div>
 
-          {/* Items Table */}
           <div className="jf-card" style={{ marginBottom: "1.25rem", padding: "1rem" }}>
             <h3 className="jf-card-title" style={{ fontSize: "0.9rem", marginBottom: "0.75rem" }}>
               Commercial Estimate Breakdown
@@ -354,9 +323,21 @@ export const EstimateReviewModal = ({ isOpen, onClose, estimate, onApprove, view
                 <span>Subtotal:</span>
                 <span style={{ fontWeight: 600 }}>₹{subtotal.toFixed(2)}</span>
               </div>
+              {Number(rawJob.urgentCharge || 0) > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem", color: "#dc2626", marginBottom: "0.4rem" }}>
+                  <span>Urgent Charge:</span>
+                  <span style={{ fontWeight: 600 }}>₹{Number(rawJob.urgentCharge).toFixed(2)}</span>
+                </div>
+              )}
+              {Number(rawJob.deliveryCharge || 0) > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem", color: "#1e293b", marginBottom: "0.4rem" }}>
+                  <span>Delivery Charge:</span>
+                  <span style={{ fontWeight: 600 }}>₹{Number(rawJob.deliveryCharge).toFixed(2)}</span>
+                </div>
+              )}
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "1.25rem", color: "var(--jf-primary)", fontWeight: 700, borderTop: "1px dashed var(--jf-border)", paddingTop: "0.5rem" }}>
                 <span>Grand Total:</span>
-                <span>₹{grandTotal.toFixed(2)}</span>
+                <span>₹{(grandTotal + Number(rawJob.urgentCharge || 0) + Number(rawJob.deliveryCharge || 0)).toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -389,10 +370,24 @@ export const EstimateReviewModal = ({ isOpen, onClose, estimate, onApprove, view
                 <button
                   type="button"
                   className="jf-btn jf-btn-secondary"
-                  onClick={() => navigate(`/jobflow/jobs/${editJobId}/edit`)}
+                  style={{ color: "#dc2626", borderColor: "#fecaca", background: "#fef2f2" }}
+                  onClick={async () => {
+                    if (!window.confirm(`Delete order ${jobNo}?`)) return;
+                    setLoading(true);
+                    try {
+                      await jobFlowApi.cancelJobOrder(editJobId, { reason: "Deleted from estimate review" });
+                      toast.success("Order deleted");
+                      onApproved?.();
+                      onClose();
+                    } catch (err) {
+                      toast.error(err?.response?.data?.message || "Failed to delete order");
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
                   disabled={loading}
                 >
-                  <Pencil size={16} /> Edit Job Order
+                  Delete Order
                 </button>
               )}
               <button

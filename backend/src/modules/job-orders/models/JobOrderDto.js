@@ -30,6 +30,8 @@ class CreateJobDto {
     this.notes = data.notes || data.remarks || "";
     this.specialInstructions = data.specialInstructions || "";
     this.deliveryMethod = data.deliveryMethod || "";
+    this.urgentCharge = Number(data.urgentCharge || 0);
+    this.deliveryCharge = Number(data.deliveryCharge || 0);
     this.discountAmount = Number(data.discountAmount) || 0;
     this.items = Array.isArray(data.items) ? data.items : [];
     this.specs = typeof data.specs === "object" && data.specs !== null ? data.specs : {};

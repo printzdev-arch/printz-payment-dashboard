@@ -538,6 +538,10 @@ export const InvoiceEditorSection = ({
           const legacy = currentInv.items?.[0]?.taxRate;
           if (legacy !== undefined && legacy !== null && !isNaN(Number(legacy))) return Number(legacy);
         }
+        const jobItemTax = mergedSnapshot?.items?.[0]?.taxPercent ?? mergedSnapshot?.items?.[0]?.taxRate;
+        if (jobItemTax !== undefined && jobItemTax !== null && !isNaN(Number(jobItemTax))) {
+          return Number(jobItemTax);
+        }
         return 0;
       })();
 
@@ -701,15 +705,23 @@ export const InvoiceEditorSection = ({
           builtItems = [baseItem, ...finishingItems];
         }
 
+        console.log("INVOICE EDITOR SNAPSHOT:", mergedSnapshot);
+        const initExtraCharges = [];
+        if (Number(mergedSnapshot?.urgentCharge || 0) > 0) {
+          initExtraCharges.push({ label: "Urgent Charge", amount: Number(mergedSnapshot.urgentCharge), taxRate: 0 });
+        }
+        if (Number(mergedSnapshot?.deliveryCharge || 0) > 0) {
+          initExtraCharges.push({ label: "Delivery Charge", amount: Number(mergedSnapshot.deliveryCharge), taxRate: 0 });
+        }
         setActiveInvoice(null);
         setItems(builtItems);
-        setAdditionalCharges([]);
+        setAdditionalCharges(initExtraCharges);
         setRemarks("Commercial Tax Invoice");
         setGstRate(initialGstRate);
         setDiscountPercent("");
         setDiscountAmount("");
         setBalanceCollectedInput("");
-        computeLocalEstimate(builtItems, [], mergedSnapshot, initAdvType, initAdvInput, "", "", initialGstRate);
+        computeLocalEstimate(builtItems, initExtraCharges, mergedSnapshot, initAdvType, initAdvInput, "", "", initialGstRate);
       }
     } catch (err) {
       console.warn("Invoice data loading error:", err);
@@ -1353,6 +1365,9 @@ export const InvoiceEditorSection = ({
                           disabled
                           title="The item follows the approved estimate and cannot be edited"
                         />
+                        <div style={{ fontSize: "0.74rem", color: "#059669", fontWeight: 600, marginTop: "0.25rem", paddingLeft: "0.25rem" }}>
+                          GST: {Number(it.taxRate ?? it.taxPercent ?? gstRate ?? 0)}%
+                        </div>
                       </td>
                       <td style={{ fontWeight: 600 }}>{Number(it.quantity || 0)}</td>
                       <td style={{ fontWeight: 600 }}>₹ {Number(it.unitPrice || 0).toFixed(2)}</td>
@@ -1540,44 +1555,6 @@ export const InvoiceEditorSection = ({
               
             </div>
 
-            {/* Column 3: GST / Tax Selection */}
-            <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                <label style={{ fontSize: "0.8rem", fontWeight: 700, color: "#1e293b" }}>
-                  GST / Tax Selection
-                </label>
-                <span style={{ fontSize: "0.72rem", color: isSettlingBalance ? "#059669" : "#0284c7", fontWeight: 700 }}>
-                  {isSettlingBalance ? `🔒 Fixed: ${gstRate}%` : `Applied: ${gstRate}%`}
-                </span>
-              </div>
-              <StyledSelect
-                className="jf-select"
-                value={gstRate}
-                onChange={(e) => handleGstRateChange(e.target.value)}
-                disabled={isFinalized || isSettlingBalance}
-                style={{
-                  fontWeight: 600,
-                  background: isFinalized || isSettlingBalance ? "#f8fafc" : "#ffffff",
-                  cursor: isSettlingBalance ? "not-allowed" : "pointer"
-                }}
-              >
-                <option value={0}>0% - No GST / Exempt</option>
-                <option value={5}>5% - GST (5%)</option>
-                <option value={12}>12% - GST (12%)</option>
-                <option value={18}>18% - GST (18%)</option>
-                <option value={28}>28% - GST (28%)</option>
-                {![0, 5, 12, 18, 28].includes(Number(gstRate)) && (
-                  <option value={Number(gstRate)}>{gstRate}% - Applied Tax</option>
-                )}
-              </StyledSelect>
-              {/* <div style={{ fontSize: "0.72rem", color: isSettlingBalance ? "#059669" : "#64748b", marginTop: "5px", fontWeight: isSettlingBalance ? 600 : 400 }}>
-                {isSettlingBalance
-                  ? `🔒 Tax rate locked to ${gstRate}% (matches initial advance payment)`
-                  : gstRate > 0
-                  ? `GST: ${gstRate}% applied across all items`
-                  : "No tax charged on this invoice"}
-              </div> */}
-            </div>
           </div>
         </div>
 

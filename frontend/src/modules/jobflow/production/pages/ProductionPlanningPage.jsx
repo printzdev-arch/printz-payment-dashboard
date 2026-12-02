@@ -173,6 +173,7 @@ const mapRow = (row) => {
     customerSource: row.customerSource || "",
     companyName: row.customerCompany || row.customerName || "",
     productName: row.productName || specs.productName || "Print Job",
+    items: Array.isArray(row.items) ? row.items : [],
     quantity: Number(row.requiredQuantity) || 0,
     unit: row.unit || "pcs",
     dueDate: row.dueDate || null,
@@ -700,19 +701,21 @@ function PlanProductionView({ job, onBack, onDone }) {
                   <Flag size={13} /> {priorityLabel(job.priority)}
                 </span>
               </Detail>
-              <Detail label="Special Instructions">{job.specialInstructions || "ΓÇö"}</Detail>
             </dl>
           </div>
         </section>
 
         <div className="pp-side-column">
           <section className="pp-card pp-card--compact pp-card--grow">
-            <h4 className="pp-label">Product Specification</h4>
+            <h4 className="pp-label">Item Specifications</h4>
             <dl className="pp-spec-list">
-              <div><dt>Size</dt><dd>{job.specs.size || "ΓÇö"}</dd></div>
-              <div><dt>Paper</dt><dd>{job.specs.paper || "ΓÇö"}</dd></div>
-              <div><dt>Color</dt><dd>{job.specs.color || "ΓÇö"}</dd></div>
-              <div><dt>Finishing</dt><dd>{job.specs.finishing || "ΓÇö"}</dd></div>
+              <div><dt>Description</dt><dd>{job.items?.[0]?.description || "—"}</dd></div>
+              <div><dt>Media Type</dt><dd>{job.items?.[0]?.mediaType || job.items?.[0]?.itemName || job.productName || "—"}</dd></div>
+              <div><dt>Dimensions</dt><dd>{job.items?.[0]?.widthValue && job.items?.[0]?.heightValue ? `${job.items[0].widthValue} ${job.items[0].widthUnit || "inch"} × ${job.items[0].heightValue} ${job.items[0].heightUnit || "inch"} (${job.items[0].widthFeet}×${job.items[0].heightFeet} ft)` : job.items?.[0]?.specifications?.size || job.items?.[0]?.size || job.specs?.size || "—"}</dd></div>
+              {job.items?.[0]?.areaFeet ? <div><dt>Area (Sq.Ft)</dt><dd>{job.items[0].areaFeet}</dd></div> : null}
+              <div><dt>Qty & Unit</dt><dd>{job.items?.[0] ? `${job.items[0].quantity || job.items[0].qty || 1} ${job.items[0].unit || "Nos"}` : job.quantity ? `${job.quantity} ${job.unit || "pcs"}` : "—"}</dd></div>
+              <div><dt>Job Type</dt><dd>{job.items?.[0]?.jobType || job.jobType || "—"}</dd></div>
+              <div><dt>Finishing</dt><dd>{(Array.isArray(job.items?.[0]?.finishingServices) && job.items[0].finishingServices.length > 0 ? job.items[0].finishingServices.join(", ") : job.specs?.finishing) || "—"}</dd></div>
             </dl>
           </section>
         </div>

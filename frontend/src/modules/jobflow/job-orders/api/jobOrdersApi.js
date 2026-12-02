@@ -7,6 +7,49 @@ const isMongoId = (val) => typeof val === "string" && /^[0-9a-fA-F]{24}$/.test(v
  * Manages Job Order lifecycle, order creation, intake, and status transitions
  */
 export const jobOrdersApi = {
+  listMasters: async (params = {}) => {
+    const res = await api.get("/job-orders/masters", { params });
+    return res.data?.data || [];
+  },
+
+  createMaster: async (payload) => {
+    const res = await api.post("/job-orders/masters", payload);
+    return res.data?.data;
+  },
+
+  updateMaster: async (id, payload) => {
+    const res = await api.put(`/job-orders/masters/${id}`, payload);
+    return res.data?.data;
+  },
+
+  deleteMaster: async (id) => {
+    const res = await api.delete(`/job-orders/masters/${id}`);
+    return res.data;
+  },
+
+  bulkImportMasters: async ({ category, rows, replaceExisting = false }) => {
+    const res = await api.post("/job-orders/masters/import", {
+      category,
+      rows,
+      replaceExisting,
+    });
+    return res.data;
+  },
+
+  getFinishingServices: async () => {
+    try {
+      const res = await api.get("/master-settings", {
+        params: { category: "finishingServicesList" },
+      });
+      const list = res.data?.data || res.data || [];
+      return Array.isArray(list)
+        ? list.filter((x) => x.isActive !== false).map((x) => x.name || x.label || x.value).filter(Boolean)
+        : [];
+    } catch {
+      return [];
+    }
+  },
+
   getJobOrders: async (params = {}) => {
     const res = await api.get("/job-orders", { params });
     return res.data;

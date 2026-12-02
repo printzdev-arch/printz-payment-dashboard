@@ -534,3 +534,248 @@ body .jf-table tbody td {
 /* No outline: neither around the filter row nor as a ring around the table */
 body .jf-filter-bar { background: transparent; border: none; box-shadow: none; padding-left: 0; padding-right: 0; }
 body .jf-filter-bar ~ .printz-dt-card { border: none; box-shadow: none; margin-top: 0; }
+
+
+/* ==========================================================================
+   POS-Style Job Order Creation Layout (aligned with Job Card UI)
+   ========================================================================== */
+
+.jc-wrapper {
+  --jc-green-50: #f0fdf6;
+  --jc-green-100: #dcfce9;
+  --jc-green-200: #bbf7d3;
+  --jc-green-500: #10b981;
+  --jc-green-600: #059669;
+  --jc-green-700: #047857;
+  --jc-ink: #0f172a;
+  --jc-text: #334155;
+  --jc-muted: #64748b;
+  --jc-line: #e2e8f0;
+  --jc-surface: #ffffff;
+  --jc-radius: 16px;
+  --jc-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --jc-shadow-md: 0 10px 25px -8px rgba(5, 150, 105, 0.18);
+
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  width: 100%;
+  color: var(--jc-text);
+}
+
+.jc-wrapper *,
+.jc-wrapper *::before,
+.jc-wrapper *::after {
+  box-sizing: border-box;
+}
+
+.jc-order-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 40px;
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+  padding: 0 0.9rem;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.jc-billing-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 430px;
+  gap: 1.25rem;
+  align-items: stretch;
+  min-height: calc(100vh - 140px);
+}
+
+@media (max-width: 1200px) {
+  .jc-billing-grid {
+    grid-template-columns: minmax(0, 1fr) 370px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .jc-billing-grid {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+}
+
+.jc-catalog-panel,
+.jc-cart-panel {
+  background: var(--jc-surface);
+  border: 1px solid var(--jc-line);
+  border-radius: var(--jc-radius);
+  padding: 1.1rem;
+  box-shadow: var(--jc-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.jc-catalog-panel {
+  height: 100%;
+}
+
+.jc-search-row {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.jc-empty-selection-area {
+  flex: 1;
+  min-height: 260px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 14px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  color: var(--jc-muted);
+}
+
+.jc-section-card {
+  background: #f8fafc;
+  border: 1px solid var(--jc-line);
+  border-radius: 12px;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.jc-section-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--jc-ink);
+  margin: 0;
+}
+
+.jc-submit-btn {
+  width: 100%;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  box-shadow: 0 4px 12px -2px rgba(5, 150, 105, 0.35);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.jc-submit-btn:hover:not(:disabled) {
+  opacity: 0.95;
+  transform: translateY(-1px);
+}
+
+.jc-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   Job Order Item Modal & Form Grid Styles
+   ========================================================================== */
+
+.jc-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.jc-modal-card {
+  width: 100%;
+  max-width: 720px;
+  max-height: 90vh;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.jc-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.jc-modal-body {
+  padding: 1.15rem 1.25rem;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.jc-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.jc-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .jc-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.jc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.jc-field label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.jc-input {
+  width: 100%;
+  padding: 0.52rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font-size: 0.85rem;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.jc-input:focus {
+  outline: none;
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}

@@ -208,7 +208,7 @@ class JobOrderService {
     );
     const extraFinishing = finishingInItems ? 0 : roundMoney(finishingTotal);
     const computedSubtotal = roundMoney((totals.subtotal + extraFinishing));
-    const computedGrandTotal = roundMoney((totals.grandTotal + extraFinishing));
+    const computedGrandTotal = roundMoney((totals.grandTotal + extraFinishing + Number(dto.urgentCharge || 0) + Number(dto.deliveryCharge || 0)));
     // The server total is authoritative; client totals are used only when no priced items were sent
     const finalGrandTotal =
       computedGrandTotal > 0
@@ -249,6 +249,8 @@ class JobOrderService {
       notes: dto.notes || dto.remarks || "",
       specialInstructions: dto.specialInstructions || "",
       deliveryMethod: dto.deliveryMethod || "",
+      urgentCharge: Number(dto.urgentCharge || 0),
+      deliveryCharge: Number(dto.deliveryCharge || 0),
       qcRequired: getFlowType({ jobType: dto.jobType || "PRINT_JOB" }) === FLOW_TYPES.PRINT_ONLY ? dto.qcRequired !== false : true,
       specs: typeof dto.specs === "object" && dto.specs !== null ? dto.specs : {},
       finishingServices: Array.isArray(dto.finishingServices) ? dto.finishingServices : [],

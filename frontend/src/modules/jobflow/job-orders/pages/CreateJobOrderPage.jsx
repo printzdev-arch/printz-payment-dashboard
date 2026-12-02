@@ -13,6 +13,10 @@ import {
   ChevronDown,
   Check,
   X,
+  RefreshCw,
+  Edit2,
+  Sliders,
+  ClipboardList,
 } from "lucide-react";
 import JobFlowLayout from "../../../../layouts/JobFlowLayout/JobFlowLayout";
 import CustomerModal from "../../customers/components/CustomerModal";
@@ -22,6 +26,11 @@ import jobFlowApi from "../api/jobOrdersApi";
 import { toast } from "react-toastify";
 import { DateField } from "../../../../shared/ui/selects/CalendarSelect";
 import StyledSelect from "../../../../shared/ui/selects/StyledSelect";
+import Pagination from "../../../../shared/ui/Pagination";
+import JobOrderItemModal from "../components/JobOrderItemModal";
+import JobOrderMasterPanel from "../components/JobOrderMasterPanel";
+import { formatInr } from "../utils/jobOrderMath";
+import "../styles/job-orders.css";
 
 const getManagerBranch = () => {
   try {
@@ -247,7 +256,7 @@ export const CreateJobOrderPage = ({ isModal = false, onClose, onSuccess }) => {
     finishing: "",
     proofRequirement: "",
 
-    finishingServices: [defaultPrintRow(1), defaultPackingRow(1)],
+    finishingServices: [],
     additionalServices: [],
 
     uploadedFiles: [],
@@ -650,28 +659,8 @@ export const CreateJobOrderPage = ({ isModal = false, onClose, onSuccess }) => {
       toast.error("Please select or specify a customer.");
       return;
     }
-    if (!formData.jobTitle?.trim()) {
-      toast.error("Please enter a Job Title.");
-      return;
-    }
-    // Every field marked with * must be filled
-    const requiredFields = [
-      [formData.jobType, "Job Type"],
-      [formData.deliveryMethod, "Delivery Method"],
-      [formData.productType, "Product Type"],
-      [formData.paperType, "Paper Type"],
-      [formData.paperGsm, "Paper GSM"],
-      [formData.size, "Size"],
-      [formData.color, "Color"],
-      [formData.printingSide, "Printing Side"],
-    ];
-    const missing = requiredFields.find(([value]) => !value);
-    if (missing) {
-      toast.error(`Please select ${missing[1]}.`);
-      return;
-    }
-    if (!formData.quantity || Number(formData.quantity) <= 0) {
-      toast.error("Please enter a valid Quantity greater than 0.");
+    if (cart.length === 0) {
+      toast.error("Please add at least one item to the order.");
       return;
     }
     if (!formData.targetDueDate) {
@@ -718,70 +707,45 @@ export const CreateJobOrderPage = ({ isModal = false, onClose, onSuccess }) => {
         customerPhone: formData.customerPhone,
         customerEmail: formData.customerEmail,
         branchName: formData.branchName,
-        jobType: formData.jobType,
-        title: formData.jobTitle || "Custom Print Order",
+        jobType: cart[0]?.jobType || formData.jobType || "Print Only",
+        title: formData.jobTitle || cart[0]?.description || cart[0]?.particular || "Custom Print Order",
         dueDate: formData.targetDueDate,
         priority: formData.priority || "NORMAL",
-        deliveryMethod: formData.deliveryMethod,
+        deliveryMethod: formData.deliveryMethod || "Branch Counter Self-Pickup",
         qcRequired: formData.jobType === "Print Only" ? formData.qcRequired !== false : true,
-        quantity: Number(formData.quantity),
+        quantity: cart.reduce((s, it) => s + Number(it.qty || 1), 0) || 1,
+        urgentCharge: formData.priority === "URGENT" ? Number(urgentCharge || 0) : 0,
+        deliveryCharge: formData.deliveryMethod === "Local Dispatch / Delivery" ? Number(deliveryCharge || 0) : 0,
         remarks: formData.remarks,
         notes: formData.remarks,
         specialInstructions: formData.specialInstructions,
         status: isDraft ? "DRAFT" : "SUBMITTED",
-        subtotal: productCost,
-        grandTotal: grandTotal,
-        estimatedPrice: grandTotal,
-        totalAmount: grandTotal,
-        items: [
-          {
-            lineNo: 1,
-            itemName: formData.jobTitle || `${formData.productType || "Custom Print Order"} - ${Number(formData.quantity) || 1} pcs`,
-            quantity: Number(formData.quantity) || 1,
-            unitPrice: currentUnitPrice,
-            unitRate: currentUnitPrice,
-            amount: productCost,
-            totalPrice: productCost,
-            productType: formData.productType,
-            specifications: {
-              productType: formData.productType,
-              paperType: formData.paperType,
-              paperGsm: formData.paperGsm,
-              size: formData.size,
-              color: formData.color,
-              printingSide: formData.printingSide,
-              lamination: (formData.finishingServices.find((s) => s.name?.toLowerCase().includes("lamination"))?.config) || formData.lamination || "",
-              finishing: otherFinishingServices.map((s) => s.name).join(", ") || formData.finishing || "",
-            },
-            finishing: otherFinishingServices.map((s, idx) => ({
-              code: (s.code || s.name || "FINISHING").toUpperCase().replace(/\s+/g, "_"),
-              name: s.name,
-              config: s.config || "Standard",
-              quantity: Number(s.quantity) || Number(formData.quantity) || 1,
-              unitPrice: Number(s.unitPrice) || 0,
-              sequence: idx + 1,
-              notes: s.notes || "",
-            })),
-            needsProduction: true,
+        subtotal: cart.reduce((s, it) => s + Number(it.amount || 0), 0),
+        grandTotal: cart.reduce((s, it) => s + Number(it.total || 0), 0) + (formData.priority === "URGENT" ? Number(urgentCharge || 0) : 0) + (formData.deliveryMethod === "Local Dispatch / Delivery" ? Number(deliveryCharge || 0) : 0),
+        estimatedPrice: cart.reduce((s, it) => s + Number(it.total || 0), 0) + (formData.priority === "URGENT" ? Number(urgentCharge || 0) : 0) + (formData.deliveryMethod === "Local Dispatch / Delivery" ? Number(deliveryCharge || 0) : 0),
+        totalAmount: cart.reduce((s, it) => s + Number(it.total || 0), 0) + (formData.priority === "URGENT" ? Number(urgentCharge || 0) : 0) + (formData.deliveryMethod === "Local Dispatch / Delivery" ? Number(deliveryCharge || 0) : 0),
+        items: cart.map((it, idx) => ({
+          lineNo: idx + 1,
+          itemName: it.description || it.particular || it.mediaType || it.itemType,
+          quantity: Number(it.qty || 1),
+          unit: it.unit || "Nos",
+          unitPrice: Number(it.rate || 0),
+          unitRate: Number(it.rate || 0),
+          amount: Number(it.amount || 0),
+          totalPrice: Number(it.total || 0),
+          productType: it.mediaType || it.itemType,
+          specifications: {
+            productType: it.mediaType || it.itemType,
+            size: it.widthFeet && it.heightFeet ? `${it.widthFeet}x${it.heightFeet} ft (${it.areaFeet} Sq.Ft)` : it.size || "",
           },
-          ...(formData.finishingServices || []).map((svc, idx) => ({
-            lineNo: idx + 2,
-            itemType: "FINISHING",
-            itemName: `Finishing: ${svc.name}`,
-            description: `${svc.config || "Standard"} (${Number(svc.quantity) || Number(formData.quantity) || 1} ${svc.unit || "sheets"})`,
-            quantity: Number(svc.quantity) || Number(formData.quantity) || 1,
-            unit: (svc.unit || "PCS").toUpperCase(),
-            unitPrice: Number(svc.unitPrice) || 0,
-            unitRate: Number(svc.unitPrice) || 0,
-            amount: finishingRowTotal(svc),
-            totalPrice: finishingRowTotal(svc),
-            needsProduction: true,
-          })),
-        ],
+          ...it,
+        })),
         specs: {
-          jobType: formData.jobType,
+          jobType: cart[0]?.jobType || formData.jobType || "Print Only",
           productType: formData.productType,
-          quantity: Number(formData.quantity),
+          quantity: cart.reduce((s, it) => s + Number(it.qty || 1), 0) || 1,
+        urgentCharge: formData.priority === "URGENT" ? Number(urgentCharge || 0) : 0,
+        deliveryCharge: formData.deliveryMethod === "Local Dispatch / Delivery" ? Number(deliveryCharge || 0) : 0,
           unitPrice: currentUnitPrice,
           productCost: productCost,
           paperType: formData.paperType,
@@ -798,7 +762,9 @@ export const CreateJobOrderPage = ({ isModal = false, onClose, onSuccess }) => {
         attachments: formData.uploadedFiles.map(({ file, ...meta }) => meta),
       };
 
+      console.log("CREATE JOB PAYLOAD:", payload);
       const res = isEditMode ? await jobFlowApi.updateJobOrder(editJobId, payload) : await jobFlowApi.createJobOrder(payload);
+      console.log("CREATE JOB RESPONSE:", res);
       toast.success(isEditMode ? "Job Order updated successfully!" : isDraft ? "Job saved as draft." : "Job Order created successfully!");
       const newId = isEditMode ? editJobId : res?.data?._id || res?.data?.id || (res?.data && typeof res.data === "string" ? res.data : "");
 
@@ -913,1001 +879,471 @@ export const CreateJobOrderPage = ({ isModal = false, onClose, onSuccess }) => {
     }
   };
 
+  const [activeTab, setActiveTab] = useState("ORDER");
+  const [masters, setMasters] = useState([]);
+  const [loadingMasters, setLoadingMasters] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState("FLEX");
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [catalogPage, setCatalogPage] = useState(1);
+  const [catalogPageSize, setCatalogPageSize] = useState(12);
+  const [cart, setCart] = useState([]);
+  const [urgentCharge, setUrgentCharge] = useState(0);
+  const [deliveryCharge, setDeliveryCharge] = useState(0);
+  const [itemModalOpen, setItemModalOpen] = useState(false);
+  const [editingCartIndex, setEditingCartIndex] = useState(null);
+  const [modalMaster, setModalMaster] = useState(null);
+  const [modalInitialItem, setModalInitialItem] = useState(null);
+
+  const BILLING_CATEGORIES = [
+    { key: "FLEX", label: "WFP" },
+    { key: "DIGITAL", label: "DIGITAL PRINTING" },
+    { key: "PRE_PRESS", label: "PRE PRESS" },
+    { key: "GENERAL", label: "GIFTING" },
+    { key: "POST_PRESS", label: "POST PRESS" },
+    { key: "SPECIALIZED_PRINTING", label: "SPECIALIZED PRINTING" },
+    { key: "OFFSET", label: "OFFSET" },
+    { key: "OTHER", label: "OTHER ITEMS" },
+  ];
+
+  const loadMasters = async () => {
+    setLoadingMasters(true);
+    try {
+      const list = await jobFlowApi.listMasters();
+      setMasters(Array.isArray(list) ? list : []);
+    } catch {
+      setMasters([]);
+    } finally {
+      setLoadingMasters(false);
+    }
+  };
+
+  useEffect(() => {
+    loadMasters();
+  }, []);
+
+  const filteredMasters = React.useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    return masters.filter((m) => {
+      if (selectedCategory !== "ALL" && selectedCategory !== "OTHER") {
+        if (String(m.category || "").toUpperCase() !== selectedCategory) return false;
+      }
+      if (!q) return true;
+      return (
+        (m.name || "").toLowerCase().includes(q) ||
+        (m.mediaName || "").toLowerCase().includes(q) ||
+        (m.subCategory || "").toLowerCase().includes(q) ||
+        (m.size || "").toLowerCase().includes(q) ||
+        (m.itemCode || "").toLowerCase().includes(q)
+      );
+    });
+  }, [masters, selectedCategory, catalogSearch]);
+
+  const paginatedMasters = React.useMemo(() => {
+    const start = (catalogPage - 1) * catalogPageSize;
+    return filteredMasters.slice(start, start + catalogPageSize);
+  }, [filteredMasters, catalogPage, catalogPageSize]);
+
+  const handleSaveCartItem = (item) => {
+    setCart((prev) => {
+      if (editingCartIndex !== null && editingCartIndex >= 0) {
+        const next = [...prev];
+        next[editingCartIndex] = item;
+        return next;
+      }
+      return [...prev, item];
+    });
+    setItemModalOpen(false);
+    setEditingCartIndex(null);
+    setModalMaster(null);
+    setModalInitialItem(null);
+  };
+
   const formBody = (
-    <>
-      <div className="jf-create-job-grid">
-        {/* ========================================================================= */}
-        {/* CARD 1: Basic Details (Row 1, Column 1)                                   */}
-        {/* ========================================================================= */}
-        <div className="jf-card">
-          <div className="jf-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h3 className="jf-card-title">Basic Details</h3>
-            {!isEditMode && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                setIsCustomerModalOpen(true);
-              }}
-              style={{
-                background: "rgba(16, 185, 129, 0.1)",
-                border: "1px solid rgba(16, 185, 129, 0.3)",
-                color: "#059669",
-                borderRadius: "6px",
-                fontSize: "0.8rem",
-                fontWeight: 600,
-                padding: "4px 10px",
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "5px",
-                transition: "all 0.15s ease",
-              }}
-            >
-              <Plus size={14} /> Create Customer
-            </button>
-            )}
-          </div>
-
-          <div className="jf-card-body-stretch">
-            <div className="jf-form-grid-2col">
-              {/* Row 1: Customer (Spans 2 columns) */}
-              <div className="jf-form-group" style={{ gridColumn: "1 / -1", position: "relative" }} ref={customerDropdownRef}>
-                <label
-                  className="jf-label"
-                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
-                >
-                  <span className="jf-label-required">Customer</span>
-                  {formData.customerId && (
-                    <span style={{ fontSize: "0.75rem", color: "#059669", fontWeight: 600 }}>
-                      ✓ Selected: {formData.customerCode}
-                    </span>
-                  )}
-                </label>
-                <div style={{ position: "relative" }}>
-                  <Search
-                    size={16}
-                    style={{
-                      position: "absolute",
-                      left: "0.75rem",
-                      top: "50%",
-                      transform: "translateY(-50%)",
-                      color: "#1e293b",
-                      pointerEvents: "none",
-                    }}
-                  />
-                  <input
-                    type="text"
-                    className="jf-input"
-                    style={{ paddingLeft: "2.25rem", paddingRight: isEditMode ? "0.75rem" : "4rem" }}
-                    placeholder="Search customer by name, code or phone..."
-                    value={customerSearchTerm}
-                    // The customer of an existing job order cannot be changed
-                    readOnly={isEditMode}
-                    disabled={isEditMode}
-                    title={isEditMode ? "Customer cannot be changed when editing a job order" : undefined}
-                    onFocus={() => !isEditMode && setIsCustomerDropdownOpen(true)}
-                    onChange={(e) => {
-                      setCustomerSearchTerm(e.target.value);
-                      setIsCustomerDropdownOpen(true);
-                    }}
-                  />
-                  {!isEditMode && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      right: "0.5rem",
-                      top: "50%",
-                      transform: "translateY(-50%)",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.25rem",
-                    }}
-                  >
-                    {customerSearchTerm && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCustomerSearchTerm("");
-                          setFormData((prev) => ({
-                            ...prev,
-                            customerId: "",
-                            customerName: "",
-                            customerCode: "",
-                            customerPhone: "",
-                            customerEmail: "",
-                          }));
-                          setIsCustomerDropdownOpen(true);
-                        }}
-                        style={{
-                          background: "none",
-                          border: "none",
-                          color: "#1e293b",
-                          cursor: "pointer",
-                          padding: "2px",
-                          display: "flex",
-                        }}
-                        title="Clear customer search"
-                      >
-                        <X size={14} />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setIsCustomerDropdownOpen((prev) => !prev)}
-                      style={{
-                        background: "none",
-                        border: "none",
-                        color: "#1e293b",
-                        cursor: "pointer",
-                        padding: "2px",
-                        display: "flex",
-                      }}
-                    >
-                      <ChevronDown size={16} />
-                    </button>
-                  </div>
-                  )}
-                </div>
-
-                {/* Autocomplete Dropdown */}
-                {isCustomerDropdownOpen && !isEditMode && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: "100%",
-                      left: 0,
-                      right: 0,
-                      marginTop: "4px",
-                      background: "#ffffff",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "0.5rem",
-                      boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
-                      zIndex: 100,
-                      maxHeight: "260px",
-                      overflowY: "auto",
-                    }}
-                  >
-                    {filteredCustomers.length > 0 ? (
-                      filteredCustomers.map((c) => {
-                        const isSelected = (c._id || c.id) === formData.customerId;
-                        return (
-                          <div
-                            key={c._id || c.id}
-                            onClick={() => selectCustomer(c)}
-                            style={{
-                              padding: "0.625rem 0.875rem",
-                              cursor: "pointer",
-                              borderBottom: "1px solid #f1f5f9",
-                              background: isSelected ? "#ecfdf5" : "transparent",
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              transition: "background 0.15s ease",
-                            }}
-                            onMouseEnter={(e) => {
-                              if (!isSelected) e.currentTarget.style.background = "#f8fafc";
-                            }}
-                            onMouseLeave={(e) => {
-                              if (!isSelected) e.currentTarget.style.background = "transparent";
-                            }}
-                          >
-                            <div>
-                              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                                <span
-                                  style={{
-                                    fontSize: "0.75rem",
-                                    fontWeight: 700,
-                                    background: "#e2e8f0",
-                                    color: "#1e293b",
-                                    padding: "2px 6px",
-                                    borderRadius: "4px",
-                                  }}
-                                >
-                                  {c.customerCode || c.code || "CUST"}
-                                </span>
-                                <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "0.875rem" }}>
-                                  {c.name || c.companyName}
-                                </span>
-                              </div>
-                              <div style={{ fontSize: "0.75rem", color: "#1e293b", marginTop: "2px" }}>
-                                📞 {c.phone || c.mobile || "N/A"} • ✉️ {c.email || "N/A"}
-                              </div>
-                            </div>
-                            {isSelected && <Check size={16} color="#059669" />}
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <div style={{ padding: "1rem", textAlign: "center", color: "#1e293b", fontSize: "0.875rem" }}>
-                        No customers found matching "{customerSearchTerm}"
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Row 2: Branch & Job Type */}
-              <div className="jf-form-group">
-                <label className="jf-label jf-label-required">Branch</label>
-                {isBranchLocked ? (
-                  <input
-                    type="text"
-                    className="jf-input"
-                    value={(() => {
-                      const b = branches.find((x) => (x._id || x.id) === formData.branchId);
-                      const code = b?.code || b?.branchCode;
-                      return `${formData.branchName || managerBranch}${code ? ` (${code})` : ""}`;
-                    })()}
-                    readOnly
-                    disabled
-                    title="Job orders are created for your assigned branch"
-                  />
-                ) : (
-                  <StyledSelect
-                    className="jf-select"
-                    value={formData.branchName}
-                    onChange={(e) => {
-                      const bName = e.target.value;
-                      const matched = branches.find((b) => (b.branchName || b.name) === bName);
-                      setFormData((prev) => ({
-                        ...prev,
-                        branchName: bName,
-                        branchId: matched?._id || matched?.id || prev.branchId,
-                      }));
-                    }}
-                  >
-                    {branches.length === 0 && (
-                      <option value={managerBranch}>{managerBranch} (Your Branch)</option>
-                    )}
-                    {branches.map((b) => (
-                      <option key={b._id || b.id} value={b.branchName || b.name}>
-                        {b.branchName || b.name} ({b.code || b.branchCode || "BR"})
-                      </option>
-                    ))}
-                  </StyledSelect>
-                )}
-              </div>
-
-              <div className="jf-form-group">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <label className="jf-label jf-label-required">Job Type</label>
-                  {formData.jobType && <JobTypeBadge jobType={formData.jobType} size="sm" />}
-                </div>
-                <StyledSelect
-                  className="jf-select"
-                  value={formData.jobType}
-                  onChange={(e) => handleInputChange("jobType", e.target.value)}
-                >
-                  <option value="">Select Job Type</option>
-                  <option value="Print & Design">Print & Design</option>
-                  <option value="Print Only">Print Only (Artwork Provided)</option>
-                  <option value="Design Only">Design Only</option>
-                </StyledSelect>
-              </div>
-
-              {/* Row 3: Job Title (Spans 2 columns) */}
-              <div className="jf-form-group" style={{ gridColumn: "1 / -1" }}>
-                <label className="jf-label jf-label-required">Job Title</label>
-                <input
-                  type="text"
-                  className="jf-input"
-                  placeholder="e.g. Business Cards - New Design"
-                  value={formData.jobTitle}
-                  onChange={(e) => handleInputChange("jobTitle", e.target.value)}
-                  required
-                />
-              </div>
-
-              {/* Row 4: Target Due Date & Delivery Method */}
-              <div className="jf-form-group">
-                <label className="jf-label jf-label-required">Target Due Date</label>
-                <DateField
-                  value={formData.targetDueDate}
-                  onChange={(e) => handleInputChange("targetDueDate", e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="jf-form-group">
-                <label className="jf-label jf-label-required">Priority</label>
-                <StyledSelect
-                  className="jf-select"
-                  value={formData.priority}
-                  onChange={(e) => handleInputChange("priority", e.target.value)}
-                >
-                  <option value="NORMAL">Normal</option>
-                  <option value="URGENT">Urgent</option>
-                </StyledSelect>
-              </div>
-
-              <div className="jf-form-group">
-                <label className="jf-label jf-label-required">Delivery Method</label>
-                <StyledSelect
-                  className="jf-select"
-                  value={formData.deliveryMethod}
-                  onChange={(e) => handleInputChange("deliveryMethod", e.target.value)}
-                >
-                  <option value="">Select Delivery Method</option>
-                  {DELIVERY_METHODS.map((dm) => (
-                    <option key={dm.name} value={dm.name}>
-                      {dm.name}
-                    </option>
-                  ))}
-                </StyledSelect>
-              </div>
-
-              {/* Row 5: Quality check toggle (Print Only only) */}
-              {formData.jobType === "Print Only" && (
-                <div className="jf-form-group" style={{ gridColumn: "1 / -1" }}>
-                 
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
-                    <label
-                      style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", cursor: "pointer", fontWeight: 600, fontSize: "0.875rem" }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={formData.qcRequired !== false}
-                        onChange={(e) => handleInputChange("qcRequired", e.target.checked)}
-                        style={{ width: 18, height: 18, accentColor: "#059669" }}
-                      />
-                      QC required for this job
-                    </label>
-                   
-                  </div>
-                </div>
-              )}
-
-              {/* Row 6: Remarks */}
-              <div className="jf-form-group" style={{ gridColumn: "1 / -1" }}>
-                <label className="jf-label">Remarks (Optional)</label>
-                <input
-                  type="text"
-                  className="jf-input"
-                  placeholder="Any general order remarks..."
-                  value={formData.remarks}
-                  onChange={(e) => handleInputChange("remarks", e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
+    <div className="jc-wrapper">
+      <div className="jc-header-bar" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
+        <div className="jc-tab-nav" style={{ display: "flex", gap: "0.4rem", background: "#f0fdf6", padding: "0.3rem", borderRadius: "999px" }}>
+          <button
+            type="button"
+            className={`jc-tab-btn ${activeTab === "ORDER" ? "active" : ""}`}
+            onClick={() => setActiveTab("ORDER")}
+            style={{
+              display: "inline-flex", alignItems: "center", gap: "0.45rem", padding: "0.5rem 1rem", borderRadius: "999px", border: "none", cursor: "pointer", fontWeight: 600, fontSize: "0.84rem",
+              background: activeTab === "ORDER" ? "#059669" : "#ffffff", color: activeTab === "ORDER" ? "#ffffff" : "#1e293b",
+            }}
+          >
+            <ClipboardList size={15} /> Create Job Order
+          </button>
+          <button
+            type="button"
+            className={`jc-tab-btn ${activeTab === "MASTER" ? "active" : ""}`}
+            onClick={() => setActiveTab("MASTER")}
+            style={{
+              display: "inline-flex", alignItems: "center", gap: "0.45rem", padding: "0.5rem 1rem", borderRadius: "999px", border: "none", cursor: "pointer", fontWeight: 600, fontSize: "0.84rem",
+              background: activeTab === "MASTER" ? "#059669" : "#ffffff", color: activeTab === "MASTER" ? "#ffffff" : "#1e293b",
+            }}
+          >
+            <Sliders size={15} /> Master Items
+          </button>
         </div>
-
-        {/* ========================================================================= */}
-        {/* CARD 2: Print Specifications (Row 1, Column 2)                             */}
-        {/* ========================================================================= */}
-        <div className="jf-card">
-          <div className="jf-card-header">
-            <h3 className="jf-card-title">Print Specifications</h3>
+        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+          <div className="jc-order-badge">
+            <span>{isEditMode ? `Job No: ${editJobNo || ""}` : "New Job Order"}</span>
           </div>
-
-          <div className="jf-card-body-stretch">
-            <div className="jf-form-grid-2col">
-              {/* Row 1: Product Type & Quantity */}
-              <div className="jf-form-group">
-                <label className="jf-label jf-label-required">Product Type</label>
-                <StyledSelect
-                  className="jf-select"
-                  value={formData.productType}
-                  onChange={(e) => handleInputChange("productType", e.target.value)}
-                >
-                  <option value="">Select Product Type</option>
-                  {(masterDefaults.productTypes.length > 0
-                    ? masterDefaults.productTypes
-                    : [{ name: "Business Cards" }, { name: "Flyers / Leaflets" }, { name: "Brochures" }]
-                  ).map((it) => (
-                    <option key={it.name} value={it.name}>
-                      {it.name}
-                    </option>
-                  ))}
-                </StyledSelect>
-              </div>
-
-              <div className="jf-form-group">
-                <label className="jf-label jf-label-required">Quantity</label>
-                <input
-                  type="number"
-                  className="jf-input"
-                  placeholder="Enter quantity"
-                  value={formData.quantity}
-                  onChange={(e) => handleInputChange("quantity", e.target.value === "" ? "" : Number(e.target.value))}
-                  min="1"
-                />
-              </div>
-
-              {/* Row 2: Paper Type & Paper GSM */}
-              <div className="jf-form-group">
-                <label className="jf-label jf-label-required">Paper Type</label>
-                <StyledSelect
-                  className="jf-select"
-                  value={formData.paperType}
-                  onChange={(e) => handleInputChange("paperType", e.target.value)}
-                >
-                  <option value="">Select Paper Type</option>
-                  {(masterDefaults.paperTypes.length > 0
-                    ? masterDefaults.paperTypes
-                    : [{ name: "Art Card" }, { name: "Art Paper" }, { name: "Simili Paper" }]
-                  ).map((it) => (
-                    <option key={it.name} value={it.name}>
-                      {it.name}
-                    </option>
-                  ))}
-                </StyledSelect>
-              </div>
-
-              <div className="jf-form-group">
-                <label className="jf-label jf-label-required">Paper GSM</label>
-                <StyledSelect
-                  className="jf-select"
-                  value={formData.paperGsm}
-                  onChange={(e) => handleInputChange("paperGsm", e.target.value)}
-                >
-                  <option value="">Select Paper GSM</option>
-                  {(masterDefaults.paperGsmList.length > 0
-                    ? masterDefaults.paperGsmList
-                    : [{ name: "260 gsm" }, { name: "310 gsm" }, { name: "157 gsm" }]
-                  ).map((it) => (
-                    <option key={it.name} value={it.name}>
-                      {it.name}
-                    </option>
-                  ))}
-                </StyledSelect>
-              </div>
-
-              {/* Row 3: Size & Color */}
-              <div className="jf-form-group">
-                <label className="jf-label jf-label-required">Size</label>
-                <StyledSelect
-                  className="jf-select"
-                  value={formData.size}
-                  onChange={(e) => handleInputChange("size", e.target.value)}
-                >
-                  <option value="">Select Size</option>
-                  {(masterDefaults.sizes.length > 0
-                    ? masterDefaults.sizes
-                    : [{ name: "90 x 54 mm (Standard)" }, { name: "A4 (210 x 297 mm)" }]
-                  ).map((it) => (
-                    <option key={it.name} value={it.name}>
-                      {it.name}
-                    </option>
-                  ))}
-                </StyledSelect>
-              </div>
-
-              <div className="jf-form-group">
-                <label className="jf-label jf-label-required">Color</label>
-                <StyledSelect
-                  className="jf-select"
-                  value={formData.color}
-                  onChange={(e) => handleInputChange("color", e.target.value)}
-                >
-                  <option value="">Select Color</option>
-                  {(masterDefaults.colors.length > 0
-                    ? masterDefaults.colors
-                    : [{ name: "Full Color (CMYK)" }, { name: "Black & White (K-Only)" }]
-                  ).map((it) => (
-                    <option key={it.name} value={it.name}>
-                      {it.name}
-                    </option>
-                  ))}
-                </StyledSelect>
-              </div>
-
-              {/* Row 4: Printing Side & Unit Price */}
-              <div className="jf-form-group">
-                <label className="jf-label jf-label-required">Printing Side</label>
-                <StyledSelect
-                  className="jf-select"
-                  value={formData.printingSide}
-                  onChange={(e) => handleInputChange("printingSide", e.target.value)}
-                >
-                  <option value="">Select Printing Side</option>
-                  {(masterDefaults.printingSides.length > 0
-                    ? masterDefaults.printingSides
-                    : [{ name: "Double Sided" }, { name: "Single Sided" }]
-                  ).map((it) => (
-                    <option key={it.name} value={it.name}>
-                      {it.name}
-                    </option>
-                  ))}
-                </StyledSelect>
-              </div>
-
-              <div className="jf-form-group">
-                <label className="jf-label">Unit Price (₹)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  className="jf-input"
-                  placeholder="e.g. 15.00"
-                  value={formData.unitPrice !== "" ? formData.unitPrice : (currentUnitPrice > 0 ? currentUnitPrice : "")}
-                  onChange={(e) => handleInputChange("unitPrice", e.target.value === "" ? "" : Number(e.target.value))}
-                />
-              </div>
-
-              {/* Row 5: Base Product Cost (Full Width) */}
-              <div className="jf-form-group" style={{ gridColumn: "1 / -1" }}>
-                <label className="jf-label">Base Product Cost</label>
-                <div
-                  style={{
-                    background: "#f0fdf4",
-                    border: "1px solid #bbf7d0",
-                    borderRadius: "6px",
-                    padding: "0.5rem 0.75rem",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    minHeight: "38px",
-                  }}
-                >
-                  <span style={{ fontSize: "0.8125rem", color: "#166534" }}>
-                    {currentQuantity} pcs × ₹{currentUnitPrice.toFixed(2)}
-                  </span>
-                  <strong style={{ fontSize: "1rem", color: "#15803d" }}>₹{productCost.toFixed(2)}</strong>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ========================================================================= */}
-        {/* ROW 2: Finishing Services (Wider ~65%) & Upload Artwork (Narrower ~35%)   */}
-        {/* ========================================================================= */}
-        <div className="jf-finishing-upload-row">
-          {/* CARD 3: Finishing Services (Wider) */}
-          <div className="jf-card">
-            <div className="jf-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 className="jf-card-title">Finishing Services</h3>
-              <button
-                type="button"
-                className="jf-btn jf-btn-primary jf-btn-sm"
-                style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
-                onClick={handleAddFinishingRow}
-              >
-                <Plus size={14} /> Add Service
-              </button>
-            </div>
-
-            <div className="jf-card-body-stretch">
-              {/* Finishing Services Table */}
-              <div className="jf-finishing-table-wrap" style={{ marginBottom: "1rem" }}>
-                <table className="jf-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: "28px", padding: "0.5rem 0.5rem", textAlign: "center" }}>#</th>
-                      <th style={{ padding: "0.5rem 0.5rem", minWidth: "140px" }}>Finishing Service</th>
-                      <th style={{ padding: "0.5rem 0.5rem", minWidth: "140px" }}>Config</th>
-                      <th style={{ padding: "0.5rem 0.5rem", width: "95px" }}>Price</th>
-                      <th style={{ padding: "0.5rem 0.5rem", width: "80px" }}>Qty</th>
-                      <th style={{ padding: "0.5rem 0.5rem", width: "105px" }}>Total</th>
-                      <th style={{ padding: "0.5rem 0.5rem", width: "45px", textAlign: "center" }}>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {formData.finishingServices.map((svc, idx) => (
-                      <tr key={svc.id}>
-                        <td data-label="#" style={{ padding: "0.35rem 0.5rem", textAlign: "center" }}>{idx + 1}</td>
-                        <td data-label="Service" style={{ padding: "0.35rem 0.5rem" }}>
-                          {svc.isDefault ? (
-                            <span style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.8125rem" }}>
-                              {svc.id === "default-print" ? "Printing" : "Packing"}
-                              <span style={{ marginLeft: "6px", fontSize: "0.6875rem", fontWeight: 600, color: "#15803d", background: "#dcfce7", padding: "1px 6px", borderRadius: "9999px" }}>Default</span>
-                            </span>
-                          ) : (
-                          <StyledSelect
-                            className="jf-select"
-                            style={{ padding: "0.2rem 0.4rem", fontSize: "0.78125rem", height: "30px", width: "100%", fontWeight: 600 }}
-                            value={svc.name}
-                            onChange={(e) => handleFinishingServiceChange(svc.id, e.target.value)}
-                          >
-                            {availableFinishingServices.map((name) => (
-                              <option key={name} value={name}>
-                                {name}
-                              </option>
-                            ))}
-                          </StyledSelect>
-                          )}
-                        </td>
-                        <td data-label="Config" style={{ padding: "0.35rem 0.5rem" }}>
-                          {svc.id === "default-print" ? (
-                            <span style={{ fontSize: "0.78125rem", color: svc.config ? "#0f172a" : "#94a3b8" }}>
-                              {svc.config || "Choose Color in Print Specifications"}
-                            </span>
-                          ) : (
-                          <StyledSelect
-                            className="jf-select"
-                            style={{ padding: "0.2rem 0.4rem", fontSize: "0.75rem", height: "30px", width: "100%" }}
-                            value={svc.config}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setFormData((prev) => ({
-                                ...prev,
-                                finishingServices: prev.finishingServices.map((s) => s.id === svc.id ? { ...s, config: val } : s),
-                              }));
-                            }}
-                          >
-                            {String(svc.name || "").toLowerCase().includes("lamination") ? (
-                              <>
-                                <option value="Matte">Matte</option>
-                                <option value="Gloss">Gloss</option>
-                                <option value="Velvet Soft Touch">Velvet Soft Touch</option>
-                                <option value="Holographic Rainbow">Holographic Rainbow</option>
-                                <option value="Thermal Matte">Thermal Matte</option>
-                                <option value="Thermal Gloss">Thermal Gloss</option>
-                              </>
-                            ) : String(svc.name || "").toLowerCase().includes("foil") ? (
-                              <>
-                                <option value="Gold Foil Stamping">Gold Foil Stamping</option>
-                                <option value="Silver Foil Stamping">Silver Foil Stamping</option>
-                                <option value="Rose Gold Foil">Rose Gold Foil</option>
-                                <option value="Holographic Foil">Holographic Foil</option>
-                              </>
-                            ) : String(svc.name || "").toLowerCase().includes("uv") ? (
-                              <>
-                                <option value="Spot UV (Front)">Spot UV (Front)</option>
-                                <option value="Spot UV (Both Sides)">Spot UV (Both Sides)</option>
-                                <option value="Raised Spot UV">Raised Spot UV</option>
-                              </>
-                            ) : String(svc.name || "").toLowerCase().includes("cut") || String(svc.name || "").toLowerCase().includes("trim") ? (
-                              <>
-                                <option value="Trim to 90 x 54 mm">Trim to 90 x 54 mm</option>
-                                <option value="Die-Cut Round Corners">Die-Cut Round Corners</option>
-                                <option value="Custom Die-Cut">Custom Die-Cut</option>
-                                <option value="Straight Cut">Straight Cut</option>
-                              </>
-                            ) : String(svc.name || "").toLowerCase().includes("bind") ? (
-                              <>
-                                <option value="Spiral (Black)">Spiral (Black)</option>
-                                <option value="Wire-O Binding">Wire-O Binding</option>
-                                <option value="Saddle Stitching">Saddle Stitching</option>
-                                <option value="Perfect Binding">Perfect Binding</option>
-                              </>
-                            ) : String(svc.name || "").toLowerCase().includes("fold") || String(svc.name || "").toLowerCase().includes("creas") ? (
-                              <>
-                                <option value="Half Fold">Half Fold</option>
-                                <option value="Tri-Fold (Letter)">Tri-Fold (Letter)</option>
-                                <option value="Z-Fold">Z-Fold</option>
-                                <option value="Creasing Line">Creasing Line</option>
-                              </>
-                            ) : String(svc.name || "").toLowerCase().includes("pack") ? (
-                              <>
-                                <option value="Shrink Wrap">Shrink Wrap</option>
-                                <option value="Carton Packaging">Carton Packaging</option>
-                                <option value="Bundle Packing">Bundle Packing</option>
-                              </>
-                            ) : (
-                              <>
-                                <option value="Standard">Standard</option>
-                                <option value="Custom Specification">Custom Specification</option>
-                              </>
-                            )}
-                          </StyledSelect>
-                          )}
-                        </td>
-                        <td data-label="Price" style={{ padding: "0.35rem 0.5rem" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "2px" }}>
-                            <span style={{ fontSize: "0.75rem", color: "#1e293b" }}>₹</span>
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              className="jf-input"
-                              style={{ padding: "0.2rem 0.4rem", fontSize: "0.75rem", height: "30px", width: "100%" }}
-                              value={svc.unitPrice}
-                              onFocus={(e) => e.target.select()}
-                              onChange={(e) => {
-                                const p = e.target.value === "" ? "" : Number(e.target.value);
-                                setFormData((prev) => ({
-                                  ...prev,
-                                  finishingServices: prev.finishingServices.map((s) =>
-                                    s.id === svc.id ? { ...s, unitPrice: p, total: Math.round(Number(s.quantity || 0) * Number(p || 0) * 100) / 100 } : s
-                                  ),
-                                }));
-                              }}
-                              onBlur={() => {
-                                if (svc.unitPrice === "" || svc.unitPrice === null || Number.isNaN(Number(svc.unitPrice))) {
-                                  setFormData((prev) => ({
-                                    ...prev,
-                                    finishingServices: prev.finishingServices.map((s) => (s.id === svc.id ? { ...s, unitPrice: 0, total: 0 } : s)),
-                                  }));
-                                }
-                              }}
-                            />
-                          </div>
-                        </td>
-                        <td data-label="Qty" style={{ padding: "0.35rem 0.5rem" }}>
-                          <input
-                            type="number"
-                            min="1"
-                            className="jf-input"
-                            style={{ padding: "0.2rem 0.4rem", fontSize: "0.75rem", height: "30px", width: "100%" }}
-                            value={svc.quantity}
-                            onFocus={(e) => e.target.select()}
-                            onChange={(e) => {
-                              const q = e.target.value === "" ? "" : Number(e.target.value);
-                              setFormData((prev) => ({
-                                ...prev,
-                                finishingServices: prev.finishingServices.map((s) =>
-                                  s.id === svc.id ? { ...s, quantity: q, qtyManual: true, total: Math.round(Number(q || 0) * Number(s.unitPrice || 0) * 100) / 100 } : s
-                                ),
-                              }));
-                            }}
-                            onBlur={() => {
-                              if (svc.quantity === "" || svc.quantity === null || !(Number(svc.quantity) >= 1)) {
-                                setFormData((prev) => ({
-                                  ...prev,
-                                  finishingServices: prev.finishingServices.map((s) =>
-                                    s.id === svc.id ? { ...s, quantity: 1, qtyManual: true, total: Math.round(Number(s.unitPrice || 0) * 100) / 100 } : s
-                                  ),
-                                }));
-                              }
-                            }}
-                          />
-                        </td>
-                        <td data-label="Total" style={{ padding: "0.35rem 0.5rem", whiteSpace: "nowrap" }}>
-                          <strong>₹{finishingRowTotal(svc).toFixed(2)}</strong>
-                        </td>
-                        <td data-label="Action" style={{ padding: "0.35rem 0.5rem", textAlign: "center" }}>
-                          {svc.isDefault ? (
-                            <span style={{ color: "#94a3b8", fontSize: "0.75rem" }} title="Printing and Packing are default services">—</span>
-                          ) : (
-                          <button
-                            type="button"
-                            className="jf-btn jf-btn-danger-outline jf-btn-sm"
-                            style={{ padding: "3px 7px" }}
-                            onClick={() => removeFinishingService(svc.id)}
-                            title="Remove finishing service"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                    {otherFinishingServices.length === 0 && (
-                      <tr>
-                        <td colSpan={7} style={{ textAlign: "center", color: "#1e293b", padding: "1rem" }}>
-                         
-                          <button
-                            type="button"
-                            className="jf-btn jf-btn-secondary jf-btn-sm"
-                            onClick={handleAddFinishingRow}
-                            style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
-                          >
-                            <Plus size={14} /> Add Finishing Service
-                          </button>
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Total Bar pinned to bottom */}
-              <div style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#f0fdf4", padding: "0.75rem 1rem", borderRadius: "8px", border: "1px solid #bbf7d0" }}>
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                  <span style={{ fontWeight: 600, color: "#166534", fontSize: "0.875rem" }}>Total Estimated Cost:</span>
-                  <span style={{ fontSize: "0.75rem", color: "#15803d" }}>
-                    Product: ₹{productCost.toFixed(2)} + Printing: ₹{printingCost.toFixed(2)} + Packing: ₹{packingCost.toFixed(2)}{otherFinishingTotal > 0 ? ` + Finishing: ₹${otherFinishingTotal.toFixed(2)}` : ""}
-                  </span>
-                </div>
-                <span style={{ fontSize: "1.125rem", fontWeight: 700, color: "#15803d" }}>₹{grandTotal.toFixed(2)}</span>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        {/* ========================================================================= */}
-        {/* CARD 5: Preview Sample (Row 3, Column 1)                                   */}
-        {/* ========================================================================= */}
-        <div className="jf-card">
-          <div className="jf-card-header" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-              <button
-                type="button"
-                onClick={() => setSideTab("upload")}
-                style={{
-                  padding: "0.4rem 0.9rem",
-                  borderRadius: "8px",
-                  border: sideTab === "upload" ? "1px solid var(--jf-primary, #059669)" : "1px solid #e2e8f0",
-                  background: sideTab === "upload" ? "var(--jf-primary, #059669)" : "#ffffff",
-                  color: sideTab === "upload" ? "#ffffff" : "#334155",
-                  fontWeight: 600,
-                  fontSize: "0.8125rem",
-                  cursor: "pointer",
-                }}
-              >
-                Upload &amp; References
-              </button>
-              <button
-                type="button"
-                onClick={() => setSideTab("preview")}
-                style={{
-                  padding: "0.4rem 0.9rem",
-                  borderRadius: "8px",
-                  border: sideTab === "preview" ? "1px solid var(--jf-primary, #059669)" : "1px solid #e2e8f0",
-                  background: sideTab === "preview" ? "var(--jf-primary, #059669)" : "#ffffff",
-                  color: sideTab === "preview" ? "#ffffff" : "#334155",
-                  fontWeight: 600,
-                  fontSize: "0.8125rem",
-                  cursor: "pointer",
-                }}
-              >
-                Preview Sample
-              </button>
-          </div>
-
-          {sideTab === "upload" ? (
-          <div className="jf-card-body-stretch">
-              {/* Dropzone */}
-              <label className="jf-dropzone" style={{ display: "block", marginBottom: "1rem", padding: "1rem" }}>
-                <input
-                  type="file"
-                  multiple
-                  accept=".pdf,.png,.jpg,.jpeg,.ai,.psd,.cdr"
-                  onChange={handleFileUpload}
-                  style={{ display: "none" }}
-                />
-                <Upload size={26} style={{ color: "var(--jf-primary)", margin: "0 auto 0.4rem" }} />
-                <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.8125rem" }}>
-                  Click to <span style={{ color: "var(--jf-primary)", textDecoration: "underline" }}>browse</span> and attach files
-                </div>
-                <div style={{ fontSize: "0.72rem", color: "#1e293b", marginTop: "2px" }}>
-                  PDF, JPG, PNG, AI, PSD, CDR (Max {MAX_UPLOAD_MB}MB each)
-                </div>
-              </label>
-
-              {/* Uploaded Files List */}
-              {formData.uploadedFiles.length > 0 && (
-                <div style={{ marginBottom: "1rem" }}>
-                  <h4 style={{ fontSize: "0.8125rem", margin: "0 0 0.5rem 0", color: "#0f172a", fontWeight: 600 }}>
-                    Uploaded Files ({formData.uploadedFiles.length})
-                  </h4>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", maxHeight: "140px", overflowY: "auto" }}>
-                    {formData.uploadedFiles.map((file, idx) => (
-                      <div
-                        key={idx}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          padding: "0.5rem 0.75rem",
-                          border: "1px solid var(--jf-border)",
-                          borderRadius: "6px",
-                          background: "#f8fafc",
-                        }}
-                      >
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                          <FileText size={16} style={{ color: "#ef4444" }} />
-                          <div>
-                            <div style={{ fontSize: "0.8125rem", fontWeight: 600 }}>{file.name}</div>
-                            <div style={{ fontSize: "0.75rem", color: "#1e293b" }}>{file.size} • {file.type}</div>
-                          </div>
-                        </div>
-                        <button type="button" className="jf-btn jf-btn-secondary jf-btn-sm" style={{ padding: "2px 6px" }} onClick={() => removeFile(idx)}>
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Special Instructions pinned to bottom */}
-              <div className="jf-form-group" style={{ marginTop: "auto" }}>
-                <label className="jf-label">Special Instructions (Optional)</label>
-                <textarea
-                  className="jf-textarea"
-                  rows={3}
-                  value={formData.specialInstructions}
-                  onChange={(e) => handleInputChange("specialInstructions", e.target.value)}
-                  placeholder="Mention specific Pantone codes, packaging requirements or sample signoff instructions..."
-                  style={{ minHeight: "68px" }}
-                />
-              </div>
-            </div>
-          ) : (
-          <div className="jf-card-body-stretch">
-            <div
-              style={{
-                background: "linear-gradient(135deg, #064e3b 0%, #10b981 100%)",
-                borderRadius: "8px",
-                height: "155px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#ffffff",
-                textAlign: "center",
-                padding: "1rem",
-                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
-              }}
-            >
-              <div>
-                <div style={{ fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.5px" }}>PrintZ</div>
-                <div style={{ fontSize: "0.8125rem", color: "#a7f3d0", marginTop: "4px" }}>Your Print Partner</div>
-                <div style={{ fontSize: "0.75rem", background: "rgba(255,255,255,0.2)", padding: "2px 8px", borderRadius: "4px", marginTop: "10px", display: "inline-block" }}>
-                  {(formData.productType || "New Print Order") + (formData.size ? ` • ${formData.size}` : "")}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ marginTop: "auto", paddingTop: "1rem" }}>
-              <div style={{ background: "#f8fafc", padding: "0.875rem", borderRadius: "6px", border: "1px solid #e2e8f0", fontSize: "0.8125rem", color: "#1e293b", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.625rem" }}>
-                <div><strong>Specs:</strong> {[formData.paperGsm, formData.paperType].filter(Boolean).join(" ") || "-"}</div>
-                <div><strong>Color:</strong> {formData.color ? `${formData.color}${formData.printingSide ? ` (${formData.printingSide})` : ""}` : "-"}</div>
-                <div><strong>Finishing:</strong> {otherFinishingServices.length > 0 ? otherFinishingServices.map((s) => s.name).join(", ") : "None"}</div>
-                <div><strong>Quantity:</strong> {formData.quantity ? `${formData.quantity} pcs` : "-"}</div>
-                <div style={{ gridColumn: "1 / -1", borderTop: "1px solid #e2e8f0", paddingTop: "0.4rem", display: "flex", justifyContent: "space-between" }}>
-                  <strong>Product Cost:</strong>
-                  <strong style={{ color: "#15803d" }}>₹{productCost.toFixed(2)}</strong>
-                </div>
-              </div>
-            </div>
-          </div>
-          )}
-        </div>
-
-        {/* ========================================================================= */}
-        {/* CARD 6: Order Summary & Submission (Row 3, Column 2)                       */}
-        {/* ========================================================================= */}
-        <div className="jf-card" style={{ border: "1px solid #cbd5e1" }}>
-          <div className="jf-card-header">
-            <h3 className="jf-card-title">Order Summary & Submission</h3>
-          </div>
-
-          <div className="jf-card-body-stretch">
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.625rem", fontSize: "0.8125rem", background: "#f8fafc", padding: "0.875rem", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
-              <div><span style={{ color: "#1e293b" }}>Customer:</span> <strong>{formData.customerName || "Not selected"}</strong></div>
-              <div><span style={{ color: "#1e293b" }}>Branch:</span> {formData.branchName || "Main Branch"}</div>
-              <div><span style={{ color: "#1e293b" }}>Job Title:</span> <strong>{formData.jobTitle || "Not specified"}</strong></div>
-              <div><span style={{ color: "#1e293b" }}>Job Type:</span> {formData.jobType || "-"}</div>
-              <div><span style={{ color: "#1e293b" }}>Specs:</span> {formData.quantity ? `${formData.quantity} pcs (${formData.productType || "Print"})` : "-"}</div>
-              <div><span style={{ color: "#1e293b" }}>Due Date:</span> {formData.targetDueDate || "-"}</div>
-              <div style={{ gridColumn: "1 / -1", borderTop: "1px solid #e2e8f0", paddingTop: "0.5rem", marginTop: "0.25rem", display: "flex", flexDirection: "column", gap: "0.35rem" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8125rem" }}>
-                  <span style={{ color: "#1e293b" }}>Product Cost ({currentQuantity} pcs @ ₹{currentUnitPrice.toFixed(2)}):</span>
-                  <strong style={{ color: "#0f172a" }}>₹{productCost.toFixed(2)}</strong>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8125rem" }}>
-                  <span style={{ color: "#1e293b" }}>Printing Cost:</span>
-                  <span style={{ color: "#0f172a", fontWeight: 600 }}>₹{printingCost.toFixed(2)}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8125rem" }}>
-                  <span style={{ color: "#1e293b" }}>Packing Cost:</span>
-                  <span style={{ color: "#0f172a", fontWeight: 600 }}>₹{packingCost.toFixed(2)}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8125rem" }}>
-                  <span style={{ color: "#1e293b" }}>Finishing Services Total:</span>
-                  <span style={{ color: "#1e293b" }}>₹{otherFinishingTotal.toFixed(2)}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px dashed #cbd5e1", paddingTop: "0.4rem", marginTop: "0.15rem" }}>
-                  <strong style={{ color: "#0f172a", fontSize: "0.875rem" }}>Estimated Order Total:</strong>
-                  <strong style={{ color: "#15803d", fontSize: "1.125rem" }}>₹{grandTotal.toFixed(2)}</strong>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ marginTop: "auto", paddingTop: "1rem", display: "flex", gap: "0.75rem", justifyContent: "flex-end", alignItems: "center" }}>
-              <button
-                type="button"
-                className="jf-btn jf-btn-secondary"
-                onClick={handleCancelClick}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="jf-btn jf-btn-primary"
-                onClick={() => handleSubmitJob(false)}
-                disabled={loading || editLoading}
-              >
-                <CheckCircle size={16} /> {loading ? (isEditMode ? "Saving..." : "Creating...") : isEditMode ? "Save Changes" : isDesigner ? "Create Designer Job" : "Create Job Order"}
-              </button>
-            </div>
+          <div className="jc-order-badge" style={{ background: "#f8fafc", color: "#334155", borderColor: "#e2e8f0" }}>
+            <span>Branch: {getManagerBranch()}</span>
           </div>
         </div>
       </div>
+
+      {activeTab === "MASTER" ? (
+        <JobOrderMasterPanel masters={masters} onRefresh={loadMasters} />
+      ) : (
+      <div className="jc-billing-grid">
+        {/* Left Panel: Master Catalog */}
+        <div className="jc-catalog-panel">
+          <div className="jc-search-row">
+            <div className="jc-search-box" style={{ position: "relative", flex: 1 }}>
+              <Search size={16} style={{ position: "absolute", left: "0.8rem", top: "50%", transform: "translateY(-50%)", color: "#94a3b8", pointerEvents: "none" }} />
+              <input
+                className="jf-input"
+                style={{ paddingLeft: "2.3rem", height: "40px" }}
+                placeholder={`Search ${selectedCategory === "FLEX" ? "wfp" : selectedCategory.toLowerCase()} items...`}
+                value={catalogSearch}
+                onChange={(e) => {
+                  setCatalogSearch(e.target.value);
+                  setCatalogPage(1);
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              title="Refresh Masters"
+              onClick={loadMasters}
+              style={{ width: "40px", height: "40px", borderRadius: "9px", border: "1px solid #cbd5e1", background: "#ffffff", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+            >
+              <RefreshCw size={16} className={loadingMasters ? "animate-spin" : ""} />
+            </button>
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
+            {BILLING_CATEGORIES.map((c) => (
+              <button
+                key={c.key}
+                type="button"
+                onClick={() => {
+                  setSelectedCategory(c.key);
+                  setCatalogPage(1);
+                }}
+                style={{
+                  padding: "0.4rem 0.85rem", borderRadius: "999px", border: "1px solid #e2e8f0", fontSize: "0.76rem", fontWeight: 700, cursor: "pointer",
+                  background: selectedCategory === c.key ? "#059669" : "#ffffff",
+                  color: selectedCategory === c.key ? "#ffffff" : "#334155",
+                }}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+
+          {selectedCategory === "OTHER" ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(195px, 1fr))", gap: "0.8rem" }}>
+              <div
+                onClick={() => {
+                  setEditingCartIndex(null);
+                  setModalMaster(null);
+                  setModalInitialItem({ itemType: "OTHER", qty: 1, rate: 0, taxLabel: "GST-18", taxPercent: 18 });
+                  setItemModalOpen(true);
+                }}
+                style={{ padding: "0.85rem", border: "1px solid #dce3ea", borderRadius: "13px", background: "#f8fafc", cursor: "pointer", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "0.6rem" }}
+              >
+                <div>
+                  <span style={{ fontSize: "0.68rem", fontWeight: 700, padding: "0.18rem 0.5rem", borderRadius: "6px", background: "#fef3c7", color: "#92400e" }}>MANUAL</span>
+                  <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "#0f172a", marginTop: "0.4rem" }}>Custom / Other Item</div>
+                  <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.2rem" }}>Enter description, size, qty, rate & tax manually</div>
+                </div>
+                <button type="button" className="jf-btn jf-btn-primary jf-btn-sm"><Plus size={14} /> Add Other Item</button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(195px, 1fr))", gap: "0.8rem", alignContent: "start", flex: 1 }}>
+                {paginatedMasters.length === 0 ? (
+                  <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "2rem", color: "#64748b", fontSize: "0.85rem" }}>
+                    {loadingMasters ? "Loading master items..." : "No items found in this category. Add items in the Master Items tab."}
+                  </div>
+                ) : (
+                  paginatedMasters.map((m) => (
+                    <div
+                      key={m._id}
+                      onClick={() => {
+                        setEditingCartIndex(null);
+                        setModalMaster(m);
+                        setModalInitialItem(null);
+                        setItemModalOpen(true);
+                      }}
+                      style={{ padding: "0.85rem", border: "1px solid #dce3ea", borderRadius: "13px", background: "#f8fafc", cursor: "pointer", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "0.5rem" }}
+                    >
+                      <div>
+                        <span style={{ fontSize: "0.68rem", fontWeight: 700, padding: "0.18rem 0.5rem", borderRadius: "6px", background: "#dcfce7", color: "#166534" }}>{m.category}</span>
+                        <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "#0f172a", marginTop: "0.35rem" }}>{m.name}</div>
+                        {(m.size || m.mediaName) && (
+                          <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.15rem" }}>{[m.mediaName, m.size].filter(Boolean).join(" • ")}</div>
+                        )}
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "0.25rem" }}>
+                        <strong style={{ fontSize: "0.86rem", color: "#059669" }}>{formatInr(m.saleRate || 0)}</strong>
+                        <span style={{ fontSize: "0.72rem", color: "#64748b" }}>/ {m.unit || "Nos"}</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div style={{ marginTop: "auto", paddingTop: "0.5rem" }}>
+                <Pagination
+                  currentPage={catalogPage}
+                  totalItems={filteredMasters.length}
+                  itemsPerPage={catalogPageSize}
+                  onPageChange={setCatalogPage}
+                  onItemsPerPageChange={(size) => {
+                    setCatalogPageSize(size);
+                    setCatalogPage(1);
+                  }}
+                />
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Right Panel: Clean Job Card Cart & Confirm Order */}
+        <div className="jc-cart-panel">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", height: "34px", background: "#f1f5f9", padding: "3px", borderRadius: "9px", border: "1px solid #e2e8f0" }}>
+              <span style={{ borderRadius: "6px", height: "100%", padding: "0 0.75rem", fontSize: "0.74rem", fontWeight: 700, background: "#059669", color: "#ffffff", display: "inline-flex", alignItems: "center" }}>
+                Job Order
+              </span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+              {!isEditMode && (
+                <button
+                  type="button"
+                  onClick={() => setIsCustomerModalOpen(true)}
+                  style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", height: "34px", padding: "0 0.75rem", borderRadius: "999px", border: "1px solid #059669", background: "#ecfdf5", color: "#047857", fontSize: "0.74rem", fontWeight: 700, cursor: "pointer" }}
+                >
+                  <Plus size={13} /> Add Customer
+                </button>
+              )}
+              <span style={{ display: "inline-flex", alignItems: "center", height: "34px", background: "#059669", color: "#fff", fontSize: "0.74rem", fontWeight: 700, padding: "0 0.75rem", borderRadius: "999px" }}>
+                {cart.length} Items
+              </span>
+            </div>
+          </div>
+
+          {/* Search & Select Customer */}
+          <div style={{ position: "relative" }} ref={customerDropdownRef}>
+            <div style={{ position: "relative" }}>
+              <Search size={15} style={{ position: "absolute", left: "0.8rem", top: "50%", transform: "translateY(-50%)", color: "#94a3b8", pointerEvents: "none" }} />
+              <input
+                type="text"
+                className="jf-input"
+                style={{ paddingLeft: "2.25rem", height: "40px" }}
+                placeholder="Search & select customer (name / phone)..."
+                value={customerSearchTerm}
+                readOnly={isEditMode}
+                disabled={isEditMode}
+                onFocus={() => !isEditMode && setIsCustomerDropdownOpen(true)}
+                onChange={(e) => {
+                  setCustomerSearchTerm(e.target.value);
+                  setIsCustomerDropdownOpen(true);
+                }}
+              />
+            </div>
+            {isCustomerDropdownOpen && !isEditMode && filteredCustomers.length > 0 && (
+              <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 50, background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "10px", marginTop: "4px", maxHeight: "220px", overflowY: "auto", boxShadow: "0 10px 25px rgba(15, 23, 42, 0.12)" }}>
+                {filteredCustomers.slice(0, 20).map((c) => (
+                  <div
+                    key={c._id || c.id}
+                    onClick={() => {
+                      selectCustomer(c);
+                      setIsCustomerDropdownOpen(false);
+                    }}
+                    style={{ padding: "0.55rem 0.8rem", cursor: "pointer", borderBottom: "1px solid #f1f5f9", fontSize: "0.82rem" }}
+                  >
+                    <div style={{ fontWeight: 700, color: "#0f172a" }}>{c.name || c.customerName}</div>
+                    <div style={{ fontSize: "0.74rem", color: "#64748b" }}>{c.mobile || c.phone || c.customerCode || ""}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {formData.customerId && (
+              <div style={{ marginTop: "0.5rem", padding: "0.55rem 0.75rem", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "10px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "#065f46" }}>
+                    {formData.customerName} {formData.customerCode ? `(${formData.customerCode})` : ""}
+                  </div>
+                  <div style={{ fontSize: "0.73rem", color: "#047857" }}>
+                    {[formData.customerPhone, formData.customerEmail].filter(Boolean).join(" • ") || "Selected customer"}
+                  </div>
+                </div>
+                {!isEditMode && (
+                  <button
+                    type="button"
+                    title="Clear customer"
+                    onClick={() => {
+                      setFormData((prev) => ({ ...prev, customerId: "", customerName: "", customerCode: "", customerPhone: "", customerEmail: "" }));
+                      setCustomerSearchTerm("");
+                    }}
+                    style={{ border: "none", background: "transparent", cursor: "pointer", color: "#047857", padding: "0.2rem" }}
+                  >
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Cart Items */}
+          <div style={{ flex: 1, minHeight: "140px", display: "flex", flexDirection: "column", justifyContent: cart.length === 0 ? "center" : "flex-start", gap: "0.45rem", maxHeight: "260px", overflowY: "auto", borderBottom: "1px dashed #cbd5e1", paddingBottom: "0.75rem" }}>
+            {cart.length === 0 ? (
+              <div style={{ textAlign: "center", color: "#94a3b8", fontSize: "0.84rem", padding: "1.5rem 0.5rem" }}>
+                Bill is empty. Click any card on the left to configure and add.
+              </div>
+            ) : (
+              cart.map((it, idx) => (
+                <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", padding: "0.5rem 0.65rem", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px" }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {it.description || it.particular || it.itemType}
+                    </div>
+                    <div style={{ fontSize: "0.72rem", color: "#64748b" }}>
+                      Qty: {it.qty} × {formatInr(it.rate)} = <strong>{formatInr(it.total)}</strong>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: "0.25rem" }}>
+                    <button type="button" onClick={() => { setEditingCartIndex(idx); setModalMaster(null); setModalInitialItem(it); setItemModalOpen(true); }} style={{ border: "none", background: "transparent", cursor: "pointer", color: "#475569", padding: "0.25rem" }}>
+                      <Edit2 size={14} />
+                    </button>
+                    <button type="button" onClick={() => setCart((prev) => prev.filter((_, i) => i !== idx))} style={{ border: "none", background: "transparent", cursor: "pointer", color: "#dc2626", padding: "0.25rem" }}>
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Totals */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", fontSize: "0.84rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", color: "#334155" }}>
+              <span>Subtotal (Taxable):</span>
+              <strong>{formatInr(cart.reduce((s, it) => s + Number(it.amount || 0), 0))}</strong>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", color: "#334155" }}>
+              <span>GST / Taxes:</span>
+              <strong>{formatInr(cart.reduce((s, it) => s + Number(it.taxAmount || 0), 0))}</strong>
+            </div>
+            {formData.priority === "URGENT" && (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: "#334155" }}>
+                <span>Urgent Charge (₹):</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={urgentCharge}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/[^0-9.]/g, "");
+                    setUrgentCharge(val === "" ? 0 : val);
+                  }}
+                  style={{ width: "96px", padding: "0.3rem 0.5rem", borderRadius: "8px", border: "1px solid #cbd5e1", textAlign: "right", fontSize: "0.84rem", fontWeight: 600 }}
+                />
+              </div>
+            )}
+            {formData.deliveryMethod === "Local Dispatch / Delivery" && (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: "#334155" }}>
+                <span>Delivery Charge (₹):</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={deliveryCharge}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/[^0-9.]/g, "");
+                    setDeliveryCharge(val === "" ? 0 : val);
+                  }}
+                  style={{ width: "96px", padding: "0.3rem 0.5rem", borderRadius: "8px", border: "1px solid #cbd5e1", textAlign: "right", fontSize: "0.84rem", fontWeight: 600 }}
+                />
+              </div>
+            )}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: "10px", padding: "0.65rem 0.85rem", marginTop: "0.2rem" }}>
+              <strong style={{ color: "#065f46", fontSize: "0.95rem" }}>Grand Total</strong>
+              <strong style={{ color: "#059669", fontSize: "1.1rem" }}>
+                {formatInr(
+                  cart.reduce((s, it) => s + Number(it.total || 0), 0) +
+                  (formData.priority === "URGENT" ? Number(urgentCharge || 0) : 0) +
+                  (formData.deliveryMethod === "Local Dispatch / Delivery" ? Number(deliveryCharge || 0) : 0)
+                )}
+              </strong>
+            </div>
+          </div>
+
+          {/* Priority & Delivery Type */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.65rem" }}>
+            <div>
+              <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#64748b", marginBottom: "0.3rem", letterSpacing: "0.04em" }}>PRIORITY</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", background: "#f1f5f9", padding: "3px", borderRadius: "9px", border: "1px solid #e2e8f0" }}>
+                {["NORMAL", "URGENT"].map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, priority: p }))}
+                    style={{ border: "none", borderRadius: "6px", padding: "0.4rem 0", fontSize: "0.76rem", fontWeight: 700, cursor: "pointer", background: formData.priority === p ? "#059669" : "transparent", color: formData.priority === p ? "#ffffff" : "#475569" }}
+                  >
+                    {p === "NORMAL" ? "Normal" : "Urgent"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#64748b", marginBottom: "0.3rem", letterSpacing: "0.04em" }}>DELIVERY TYPE</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", background: "#f1f5f9", padding: "3px", borderRadius: "9px", border: "1px solid #e2e8f0" }}>
+                {[
+                  { label: "Pickup", val: "Branch Counter Self-Pickup" },
+                  { label: "Delivery", val: "Local Dispatch / Delivery" },
+                ].map((d) => (
+                  <button
+                    key={d.label}
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, deliveryMethod: d.val }))}
+                    style={{ border: "none", borderRadius: "6px", padding: "0.4rem 0", fontSize: "0.76rem", fontWeight: 700, cursor: "pointer", background: formData.deliveryMethod === d.val ? "#059669" : "transparent", color: formData.deliveryMethod === d.val ? "#ffffff" : "#475569" }}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Deliver By Date */}
+          <div>
+            <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#64748b", marginBottom: "0.3rem", letterSpacing: "0.04em" }}>DELIVER BY DATE</div>
+            <DateField
+              value={formData.targetDueDate || ""}
+              onChange={(val) => {
+                const v = typeof val === "string" ? val : val?.target?.value || "";
+                setFormData((prev) => ({ ...prev, targetDueDate: v }));
+              }}
+              placeholder="Select Date"
+            />
+          </div>
+
+          <button
+            type="button"
+            className="jc-submit-btn"
+            onClick={() => handleSubmitJob(false)}
+            disabled={loading || editLoading}
+          >
+            <CheckCircle size={16} /> {loading ? (isEditMode ? "Saving..." : "Creating...") : isEditMode ? "Save & Update Order" : "Save & Confirm Order"}
+          </button>
+        </div>
+      </div>
+      )}
 
       {/* Customer Registration Modal for Quick Customer Add */}
       <CustomerModal
@@ -1920,7 +1356,22 @@ export const CreateJobOrderPage = ({ isModal = false, onClose, onSuccess }) => {
           }
         }}
       />
-    </>
+      <JobOrderItemModal
+        isOpen={itemModalOpen}
+        itemType={modalMaster?.category || modalInitialItem?.itemType || selectedCategory}
+        masterItem={modalMaster}
+        initialValue={modalInitialItem}
+        allMasters={masters}
+
+        onClose={() => {
+          setItemModalOpen(false);
+          setEditingCartIndex(null);
+          setModalMaster(null);
+          setModalInitialItem(null);
+        }}
+        onConfirm={handleSaveCartItem}
+      />
+    </div>
   );
 
   if (isModal) {

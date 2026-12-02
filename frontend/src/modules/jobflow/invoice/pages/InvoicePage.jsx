@@ -205,7 +205,7 @@ export const InvoicePage = () => {
           : (matchedDiscount > 0 && effectiveSubtotal > 0
               ? Math.max(0, effectiveSubtotal - matchedDiscount)
               : (Number(j.grandTotal || j.totalAmount || 0) > 0
-                  ? Number(j.grandTotal || j.totalAmount || 0)
+                  ? Number(j.grandTotal || j.totalAmount || 0) + Number(j.urgentCharge || 0) + Number(j.deliveryCharge || 0)
                   : effectiveSubtotal));
 
         // Deduct discount if estAmt reflects raw subtotal
@@ -284,6 +284,8 @@ export const InvoicePage = () => {
           title: j.productName || j.productType || j.specs?.productType || j.items?.[0]?.itemName || j.title || "Print Job Order",
           quantity: j.quantity || 500,
           estimateAmount: estAmt,
+          urgentCharge: Number(j.urgentCharge || 0),
+          deliveryCharge: Number(j.deliveryCharge || 0),
           advancePaid: resolvedAdvance,
           balanceDue: remainingBal,
           currentStage: isSettled ? "COMPLETED" : (j.currentStage || "DELIVERED"),

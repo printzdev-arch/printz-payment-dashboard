@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const jobOrderController = require("../controllers/jobOrder.controller");
+const jobOrderMasterController = require("../controllers/jobOrderMaster.controller");
 const jobEstimateController = require("../controllers/jobEstimate.controller");
 const jobFileController = require("../controllers/jobFile.controller");
 const jobInvoiceController = require("../controllers/jobInvoice.controller");
@@ -40,6 +41,37 @@ router.get(
   "/status-counts",
   authorizePermission("job", "read"),
   jobOrderController.getStatusCounts
+);
+
+// Job Order Master Items CRUD & Bulk Import
+router.get(
+  "/masters",
+  authorizePermission("job", "read"),
+  jobOrderMasterController.listMasters
+);
+
+router.post(
+  "/masters",
+  authorizePermission("job", "create"),
+  jobOrderMasterController.createMaster
+);
+
+router.post(
+  "/masters/import",
+  authorizePermission("job", "create"),
+  jobOrderMasterController.bulkImportMasters
+);
+
+router.put(
+  "/masters/:id",
+  authorizePermission("job", "update"),
+  jobOrderMasterController.updateMaster
+);
+
+router.delete(
+  "/masters/:id",
+  authorizePermission("job", "update"),
+  jobOrderMasterController.deleteMaster
 );
 
 // Job Order CRUD & listing

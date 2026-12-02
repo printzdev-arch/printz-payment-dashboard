@@ -236,6 +236,8 @@ const jobOrderSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    urgentCharge: { type: Number, default: 0 },
+    deliveryCharge: { type: Number, default: 0 },
     deliveryMethod: {
       type: String,
       default: "",

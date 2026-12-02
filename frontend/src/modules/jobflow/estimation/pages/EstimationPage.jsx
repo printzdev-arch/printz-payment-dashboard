@@ -322,7 +322,11 @@ export const EstimationPage = () => {
               key: "amount",
               label: "Amount (₹)",
               sortable: true,
-              render: (val) => <strong>₹{(Number(val) || 0).toFixed(2)}</strong>,
+              render: (val, row) => (
+                <strong>
+                  ₹{(Number(val || 0) + Number(row?.raw?.urgentCharge || row?.urgentCharge || 0) + Number(row?.raw?.deliveryCharge || row?.deliveryCharge || 0)).toFixed(2)}
+                </strong>
+              ),
             },
             {
               key: "status",
