@@ -125,10 +125,109 @@ export const CashierSettlementModal = ({ isOpen, onClose, invoiceId, onPaymentCo
   const handleViewReceipt = async (payment) => {
     try {
       const res = await settlementApi.getPaymentReceipt(payment._id || payment.id);
-      setSelectedReceipt(res?.data || res || payment);
+      const data = res?.data || res || {};
+      setSelectedReceipt({ ...payment, ...data });
     } catch {
       setSelectedReceipt(payment);
     }
+  };
+
+  const handlePrintReceipt = () => {
+    if (!selectedReceipt) return;
+    const receiptNo = selectedReceipt.paymentNo || selectedReceipt._id || "RECEIPT";
+    const invNo = settlementData?.invoiceNumber || "INV-CURRENT";
+    const custName = settlementData?.customerName || "Customer";
+    const mode = selectedReceipt.paymentMode || selectedReceipt.mode || selectedReceipt.paymentMethod || "—";
+    const ref = selectedReceipt.paymentReference || selectedReceipt.reference || selectedReceipt.referenceNumber || "—";
+    const paid = Number(selectedReceipt.amount || 0).toFixed(2);
+    const dt = selectedReceipt.paymentDate
+      ? new Date(selectedReceipt.paymentDate).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
+      : new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const win = window.open("", "_blank", "width=820,height=720");
+    if (!win) {
+      window.print();
+      return;
+    }
+    win.document.write(`
+      <html>
+        <head>
+          <title>Payment Receipt - ${receiptNo}</title>
+          <style>
+            body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 32px; }
+            .card { max-width: 720px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 10px; padding: 28px; }
+            .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0d6245; padding-bottom: 14px; margin-bottom: 18px; }
+            .brand { font-size: 20px; font-weight: 800; color: #0d6245; }
+            .sub { font-size: 12px; color: #475569; margin-top: 2px; }
+            .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #dcfce7; color: #15803d; font-size: 11px; font-weight: 700; }
+            .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; font-size: 13px; background: #f8fafc; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0; }
+            .label { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 4px; }
+            table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 13px; }
+            th { background: #0d6245; color: #fff; text-align: left; padding: 9px 10px; font-size: 12px; }
+            td { padding: 10px; border-bottom: 1px solid #e2e8f0; }
+            .right { text-align: right; }
+            .totals { width: 290px; margin-left: auto; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; font-size: 13px; }
+            .trow { display: flex; justify-content: space-between; margin-bottom: 6px; }
+            .tgrand { border-top: 1px dashed #cbd5e1; padding-top: 8px; margin-top: 6px; font-weight: 800; font-size: 15px; color: #0d6245; }
+            .foot { margin-top: 24px; text-align: center; font-size: 11px; color: #64748b; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <div class="head">
+              <div>
+                <div class="brand">PRINTZ PAYMENT RECEIPT</div>
+                <div class="sub">Official Cashier Receipt Voucher</div>
+              </div>
+              <div class="right">
+                <div style="font-weight:700;font-size:14px;">${receiptNo}</div>
+                <div class="sub">${dt}</div>
+                <div style="margin-top:4px;"><span class="badge">${selectedReceipt.status || "COMPLETED"}</span></div>
+              </div>
+            </div>
+            <div class="grid">
+              <div>
+                <div class="label">Received From</div>
+                <div><strong>${custName}</strong></div>
+              </div>
+              <div>
+                <div class="label">Invoice &amp; Payment Details</div>
+                <div>Invoice No: <strong>${invNo}</strong></div>
+                <div>Mode: <strong>${mode}</strong> · Ref: <strong>${ref}</strong></div>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Description</th>
+                  <th>Mode</th>
+                  <th>Reference</th>
+                  <th class="right">Amount (₹)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td>Payment received against Invoice <strong>${invNo}</strong></td>
+                  <td>${mode}</td>
+                  <td>${ref}</td>
+                  <td class="right"><strong>₹${paid}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="totals">
+              <div class="trow"><span>Total Invoiced:</span><span>₹${invoiceTotal.toFixed(2)}</span></div>
+              <div class="trow"><span>Total Collected:</span><span>₹${amountPaid.toFixed(2)}</span></div>
+              <div class="trow"><span>Remaining Balance:</span><span>₹${balanceDue.toFixed(2)}</span></div>
+              <div class="trow tgrand"><span>Receipt Amount:</span><span>₹${paid}</span></div>
+            </div>
+            <div class="foot">Thank you for your payment. This is a computer-generated receipt voucher.</div>
+          </div>
+          <script>window.onload = function() { window.print(); };</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
   };
 
   if (!isOpen) return null;
@@ -387,37 +486,106 @@ export const CashierSettlementModal = ({ isOpen, onClose, invoiceId, onPaymentCo
             </table>
           </div>
 
-          {/* Receipt Modal Preview */}
-          {selectedReceipt && (
-            <div style={{
-              marginTop: "1.25rem",
-              background: "#ffffff",
-              border: "2px dashed #cbd5e1",
-              borderRadius: "10px",
-              padding: "1.25rem",
-              fontFamily: "'Poppins', sans-serif"
-            }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
-                <span style={{ fontWeight: 700, fontSize: "1rem" }}>PRINTZ CASHIER PAYMENT RECEIPT</span>
-                <button type="button" onClick={() => setSelectedReceipt(null)} style={{ background: "none", border: "none", cursor: "pointer" }}>
-                  <X size={16} />
-                </button>
+          {/* Receipt Modal Preview (Invoice-Style Voucher) */}
+          {selectedReceipt && (() => {
+            const receiptNo = selectedReceipt.paymentNo || selectedReceipt._id || "RECEIPT";
+            const mode = selectedReceipt.paymentMode || selectedReceipt.mode || selectedReceipt.paymentMethod || "—";
+            const ref = selectedReceipt.paymentReference || selectedReceipt.reference || selectedReceipt.referenceNumber || "—";
+            const paidAmt = Number(selectedReceipt.amount || 0);
+            const dt = selectedReceipt.paymentDate
+              ? new Date(selectedReceipt.paymentDate).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
+              : "Today";
+            return (
+              <div style={{
+                marginTop: "1.25rem",
+                background: "#ffffff",
+                border: "1px solid #cbd5e1",
+                borderRadius: "10px",
+                padding: "1.25rem",
+                boxShadow: "0 2px 8px rgba(15, 23, 42, 0.06)",
+                fontFamily: "'Poppins', sans-serif"
+              }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #0d6245", paddingBottom: "0.75rem", marginBottom: "1rem" }}>
+                  <div>
+                    <div style={{ fontWeight: 800, fontSize: "1.05rem", color: "#0d6245" }}>PRINTZ PAYMENT RECEIPT</div>
+                    <div style={{ fontSize: "0.75rem", color: "#64748b" }}>Official Cashier Receipt Voucher</div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                    <div style={{ textAlign: "right" }}>
+                      <div style={{ fontWeight: 700, fontSize: "0.875rem", color: "#0f172a" }}>{receiptNo}</div>
+                      <div style={{ fontSize: "0.72rem", color: "#64748b" }}>{dt}</div>
+                    </div>
+                    <button type="button" onClick={() => setSelectedReceipt(null)} style={{ background: "#f1f5f9", border: "none", borderRadius: "6px", padding: "0.3rem", cursor: "pointer" }} aria-label="Close receipt">
+                      <X size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", background: "#f8fafc", padding: "0.85rem 1rem", borderRadius: "8px", border: "1px solid #e2e8f0", marginBottom: "1rem", fontSize: "0.82rem" }}>
+                  <div>
+                    <div style={{ fontSize: "0.7rem", textTransform: "uppercase", color: "#64748b", fontWeight: 700, marginBottom: "0.2rem" }}>Received From</div>
+                    <div style={{ fontWeight: 700, color: "#0f172a" }}>{settlementData?.customerName || "Customer"}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: "0.7rem", textTransform: "uppercase", color: "#64748b", fontWeight: 700, marginBottom: "0.2rem" }}>Invoice &amp; Payment Details</div>
+                    <div>Invoice No: <strong>{settlementData?.invoiceNumber || "—"}</strong></div>
+                    <div>Mode: <strong>{mode}</strong> · Ref: <strong>{ref}</strong></div>
+                  </div>
+                </div>
+
+                <table className="jf-table" style={{ fontSize: "0.82rem", marginBottom: "1rem" }}>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Description</th>
+                      <th>Mode</th>
+                      <th>Reference</th>
+                      <th style={{ textAlign: "right" }}>Amount (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>1</td>
+                      <td>Payment received against Invoice <strong>{settlementData?.invoiceNumber || "—"}</strong></td>
+                      <td><span className="settlement-payment-pill">{mode}</span></td>
+                      <td>{ref}</td>
+                      <td style={{ textAlign: "right", fontWeight: 700, color: "#059669" }}>₹{paidAmt.toFixed(2)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem", flexWrap: "wrap" }}>
+                  <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                    Status: <strong style={{ color: "#15803d" }}>{selectedReceipt.status || "COMPLETED"}</strong>
+                  </div>
+                  <div style={{ minWidth: "260px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "0.75rem 1rem", fontSize: "0.82rem" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.25rem" }}>
+                      <span style={{ color: "#64748b" }}>Total Invoiced:</span>
+                      <span>₹{invoiceTotal.toFixed(2)}</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.25rem" }}>
+                      <span style={{ color: "#64748b" }}>Total Collected:</span>
+                      <span>₹{amountPaid.toFixed(2)}</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.4rem" }}>
+                      <span style={{ color: "#64748b" }}>Remaining Balance:</span>
+                      <span>₹{balanceDue.toFixed(2)}</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px dashed #cbd5e1", paddingTop: "0.45rem", fontWeight: 800, fontSize: "0.95rem", color: "#0d6245" }}>
+                      <span>Receipt Amount:</span>
+                      <span>₹{paidAmt.toFixed(2)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: "1rem", display: "flex", justifyContent: "flex-end" }}>
+                  <button type="button" className="jf-btn jf-btn-primary jf-btn-sm" onClick={handlePrintReceipt}>
+                    <Printer size={14} /> Print Receipt Voucher
+                  </button>
+                </div>
               </div>
-              <div style={{ fontSize: "0.85rem", lineHeight: "1.5" }}>
-                <div>Receipt No: <strong>{selectedReceipt.paymentNo || selectedReceipt._id}</strong></div>
-                <div>Invoice: {settlementData?.invoiceNumber}</div>
-                <div>Customer: {settlementData?.customerName}</div>
-                <div>Amount Paid: <strong>₹{Number(selectedReceipt.amount || 0).toFixed(2)}</strong></div>
-                <div>Payment Mode: {selectedReceipt.paymentMode} ({selectedReceipt.paymentReference})</div>
-                <div>Balance Due Remaining: ₹{balanceDue.toFixed(2)}</div>
-              </div>
-              <div style={{ marginTop: "1rem", display: "flex", justifyContent: "flex-end" }}>
-                <button type="button" className="jf-btn jf-btn-primary jf-btn-sm" onClick={() => window.print()}>
-                  <Printer size={14} /> Print Receipt Voucher
-                </button>
-              </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
 
         <div className="jf-modal-footer">

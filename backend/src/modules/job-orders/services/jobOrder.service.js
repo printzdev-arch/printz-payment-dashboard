@@ -334,55 +334,31 @@ class JobOrderService {
       unit: it.unit || "PCS",
       unitRate: Number(it.unitRate || it.unitPrice || it.rate) || 0,
       unitPrice: Number(it.unitRate || it.unitPrice || it.rate) || 0,
-      taxRate: Number(it.taxRate) || 0,
-      amount: totals.amounts[idx] || (Number(it.quantity || 1) * Number(it.unitRate || it.unitPrice || 0)),
-      totalPrice: totals.amounts[idx] || (Number(it.quantity || 1) * Number(it.unitRate || it.unitPrice || 0)),
+      taxRate: Number(it.taxRate ?? it.taxPercent) || 0,
+      amount: totals.amounts[idx] ?? (Number(it.quantity || 1) * Number(it.unitRate || it.unitPrice || 0)),
+      totalPrice: totals.totals?.[idx] ?? totals.amounts[idx] ?? (Number(it.quantity || 1) * Number(it.unitRate || it.unitPrice || 0)),
       needsProduction: it.needsProduction !== false,
-      designRequired: it.designRequired !== undefined ? it.designRequired : false,
-      designNotes: it.designNotes || "",
-      size: it.size || null,
-      printing: it.printing || null,
-      material: it.material || null,
-      notes: it.notes || "",
-      specifications: it.specifications || it.specs || {},
-      paperType: it.paperType || it.material?.paperType || it.specifications?.paperType || "",
-      paperSize: it.paperSize || it.material?.paperSize || it.specifications?.size || "",
-      paperGsm: it.paperGsm || it.specifications?.paperGsm || "",
-      printingType: it.printingType || "",
-      colorMode: it.colorMode || it.printing?.colourMode || it.specifications?.color || "",
+      mediaType: it.mediaType || "",
+      particular: it.particular || "",
+      hsnSac: it.hsnSac || "0",
+      widthValue: Number(it.widthValue) || 0,
+      widthUnit: it.widthUnit || "inch",
+      heightValue: Number(it.heightValue) || 0,
+      heightUnit: it.heightUnit || "inch",
+      widthFeet: Number(it.widthFeet) || 0,
+      heightFeet: Number(it.heightFeet) || 0,
+      areaFeet: Number(it.areaFeet) || 0,
+      sheetQty: Number(it.sheetQty) || 0,
+      designCharge: Number(it.designCharge) || 0,
+      otherCharge: Number(it.otherCharge) || 0,
+      includingTax: Boolean(it.includingTax),
+      taxLabel: it.taxLabel || "GST-18",
+      taxPercent: Number(it.taxPercent ?? 18),
+      taxAmount: Number(it.taxAmount) || 0,
+      finishingServices: Array.isArray(it.finishingServices) ? it.finishingServices.filter(Boolean) : [],
       sides: it.sides || it.printing?.side || it.specifications?.printingSide || "SINGLE",
       printingSide: it.printingSide || it.specifications?.printingSide || it.sides || "SINGLE",
-      lamination: it.lamination || it.specifications?.lamination || "",
-      finishing: Array.isArray(it.finishing)
-        ? it.finishing.map((f, i) => {
-            if (typeof f === "string") return { code: f, name: f, config: "", quantity: 0, unitPrice: 0, notes: "", sequence: i + 1 };
-            const code = f.code || f.process || f.operationCode || f.name || "FINISHING";
-            const name = f.name || f.option || f.process || code;
-            const config = f.config || "";
-            const quantity = Number(f.quantity) || 0;
-            const unitPrice = Number(f.unitPrice) || 0;
-            const notes = f.notes || (f.config ? `Config: ${f.config}` : f.option ? `Option: ${f.option}` : "");
-            const sequence = f.sequence || i + 1;
-            return { code, name, config, quantity, unitPrice, notes, sequence };
-          })
-        : [],
-      materials: Array.isArray(it.materials)
-        ? it.materials.map((m) => {
-            if (typeof m === "string") return { itemName: m, quantity: 1, unit: "PCS" };
-            return {
-              itemId: m.itemId || null,
-              itemName: m.itemName || "",
-              quantity: Number(m.quantity) || 0,
-              unit: m.unit || "",
-            };
-          })
-        : [],
-      specification: it.specification || "",
-      estimatedCost: Number(it.estimatedCost) || 0,
-      estimatedPrice: Number(it.estimatedPrice) || 0,
       productionQty: Number(it.productionQty) || Number(it.quantity) || 1,
-      customerRequirements: it.customerRequirements || it.notes || "",
-      remarks: it.remarks || "",
     }));
   }
 
@@ -558,6 +534,24 @@ class JobOrderService {
       amount: totals.amounts[idx] || (Number(it.quantity) * Number(it.unitRate || 0)),
       totalPrice: totals.amounts[idx] || (Number(it.quantity) * Number(it.unitRate || 0)),
       needsProduction: it.needsProduction !== false,
+      mediaType: it.mediaType || "",
+      particular: it.particular || "",
+      hsnSac: it.hsnSac || "0",
+      widthValue: Number(it.widthValue) || 0,
+      widthUnit: it.widthUnit || "inch",
+      heightValue: Number(it.heightValue) || 0,
+      heightUnit: it.heightUnit || "inch",
+      widthFeet: Number(it.widthFeet) || 0,
+      heightFeet: Number(it.heightFeet) || 0,
+      areaFeet: Number(it.areaFeet) || 0,
+      sheetQty: Number(it.sheetQty) || 0,
+      designCharge: Number(it.designCharge) || 0,
+      otherCharge: Number(it.otherCharge) || 0,
+      includingTax: Boolean(it.includingTax),
+      taxLabel: it.taxLabel || "GST-18",
+      taxPercent: Number(it.taxPercent ?? 18),
+      taxAmount: Number(it.taxAmount) || 0,
+      finishingServices: Array.isArray(it.finishingServices) ? it.finishingServices.filter(Boolean) : [],
       paperType: it.paperType || "",
       paperSize: it.paperSize || "",
       printingType: it.printingType || "",

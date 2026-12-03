@@ -80,7 +80,6 @@ export const JobOrderItemModal = ({
       unit: masterItem?.unit || (type === "FLEX" ? "Sq.Ft" : "Nos"),
       designCharge: 0,
       otherCharge: 0,
-      discount: 0,
       jobType: "Print Only",
       finishingServices: [],
       includingTax: Boolean(masterItem?.includingTax),
@@ -486,37 +485,7 @@ export const JobOrderItemModal = ({
               </>
             )}
 
-            <div className="jc-field">
-              <label>Discount</label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                className="jc-input"
-                value={form.discount ?? 0}
-                onChange={(e) => setField("discount", e.target.value)}
-              />
-            </div>
-
-            <div className="jc-field">
-              <label>Tax</label>
-              <SelectField
-                dropUp
-                value={form.taxLabel || "GST-18"}
-                onChange={(e) => setField("taxLabel", e.target.value)}
-                options={TAX_OPTIONS.map((t) => ({ value: t, label: t }))}
-              />
-              <label style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem", cursor: "pointer", marginTop: "0.45rem", marginBottom: 0 }}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(form.includingTax)}
-                  onChange={(e) => setField("includingTax", e.target.checked)}
-                />
-                <span>Including Tax</span>
-              </label>
-            </div>
-
-            <div className="jc-field">
+            <div className="jc-field" style={{ gridColumn: 1 }}>
               <label>Job Type</label>
               <SelectField
                 dropUp
@@ -545,6 +514,24 @@ export const JobOrderItemModal = ({
                   <span>Finishing Services Needed</span>
                 </label>
               )}
+            </div>
+
+            <div className="jc-field">
+              <label>Tax</label>
+              <SelectField
+                dropUp
+                value={form.taxLabel || "GST-18"}
+                onChange={(e) => setField("taxLabel", e.target.value)}
+                options={TAX_OPTIONS.map((t) => ({ value: t, label: t }))}
+              />
+              <label style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem", cursor: "pointer", marginTop: "0.45rem", marginBottom: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.includingTax)}
+                  onChange={(e) => setField("includingTax", e.target.checked)}
+                />
+                <span>Including Tax</span>
+              </label>
             </div>
           </div>
 

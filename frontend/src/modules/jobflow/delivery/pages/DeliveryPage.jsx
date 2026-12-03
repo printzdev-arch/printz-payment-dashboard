@@ -28,6 +28,7 @@ const TYPES = {
   PICKUP: {
     label: "Self Pickup",
     chips: [
+      { key: "ALL", label: "All" },
       { key: "READY", label: "Ready to collect" },
       { key: "DONE", label: "Handed over" },
     ],
@@ -35,6 +36,7 @@ const TYPES = {
   DISPATCH: {
     label: "Dispatch Delivery",
     chips: [
+      { key: "ALL", label: "All" },
       { key: "ASSIGN", label: "To assign" },
       { key: "DISPATCH", label: "Ready to dispatch" },
       { key: "OUT", label: "Out for delivery" },
@@ -294,13 +296,13 @@ export const DeliveryPage = ({ embedded = false }) => {
   const tabRows = rows.filter((r) => r.type === tab);
   const [search, setSearch] = useState("");
   const chipRows = tabRows.filter((r) => {
-    if (r.state !== chip) return false;
+    if (chip !== "ALL" && r.state !== chip) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return ["jobNo", "customerName", "customerPhone", "address", "staff"].some((k) => String(r[k] ?? "").toLowerCase().includes(q));
   });
   const openCount = (t) => rows.filter((r) => r.type === t && !["DONE", "DELIVERED"].includes(r.state)).length;
-  const chipCount = (key) => tabRows.filter((r) => r.state === key).length;
+  const chipCount = (key) => (key === "ALL" ? tabRows.length : tabRows.filter((r) => r.state === key).length);
 
   /* ---------- actions ---------- */
   const openSettlement = async (row) => {

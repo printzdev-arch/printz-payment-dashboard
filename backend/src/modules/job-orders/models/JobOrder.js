@@ -193,14 +193,6 @@ const jobOrderSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
-    discountPercent: {
-      type: Number,
-      default: 0,
-    },
-    taxRate: {
-      type: Number,
-      default: 8,
-    },
     approvedPricing: {
       type: mongoose.Schema.Types.Mixed,
       default: null,
@@ -247,19 +239,11 @@ const jobOrderSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
-    referenceNo: {
-      type: String,
-      default: "",
-    },
     specs: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
     finishingServices: {
-      type: Array,
-      default: [],
-    },
-    additionalServices: {
       type: Array,
       default: [],
     },

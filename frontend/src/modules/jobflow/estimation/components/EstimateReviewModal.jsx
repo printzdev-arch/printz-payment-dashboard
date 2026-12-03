@@ -104,6 +104,8 @@ export const EstimateReviewModal = ({ isOpen, onClose, estimate, onApprove, view
           qty: q,
           unit: it.unit || "PCS",
           rate: r,
+          designCharge: Number(it.designCharge || 0),
+          otherCharge: Number(it.otherCharge || 0),
           amount: a,
         };
       })
@@ -134,20 +136,23 @@ export const EstimateReviewModal = ({ isOpen, onClose, estimate, onApprove, view
   const items = baseItems;
 
   const itemsSubtotal = items.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
-  const fullFinalCost = itemsSubtotal > 0 ? itemsSubtotal : Math.max(
-    Number(currentEstimate.amount || 0),
-    Number(currentEstimate.total || 0),
+  const totalDesignCharge = items.reduce((acc, it) => acc + (Number(it.designCharge) || 0), 0);
+  const totalOtherCharge = items.reduce((acc, it) => acc + (Number(it.otherCharge) || 0), 0);
+  const itemsTaxTotal = rawItems.reduce((acc, it) => acc + (Number(it.taxAmount) || 0), 0);
+  const subtotal = Number(rawJob.subtotal || currentEstimate.subtotal || 0) > 0
+    ? Number(rawJob.subtotal || currentEstimate.subtotal)
+    : itemsSubtotal;
+  const taxRate = 0;
+  const finalTax = Number(rawJob.taxAmount || currentEstimate.tax || itemsTaxTotal || 0);
+  const extraCharges = Number(rawJob.urgentCharge || 0) + Number(rawJob.deliveryCharge || 0);
+  const serverGrandTotal = Math.max(
     Number(rawJob.grandTotal || 0),
     Number(rawJob.totalAmount || 0),
-    Number(rawJob.estimatedPrice || 0)
+    Number(rawJob.estimatedPrice || 0),
+    Number(currentEstimate.amount || 0),
+    Number(currentEstimate.total || 0)
   );
-
-  const subtotal = fullFinalCost;
-  const taxRate = 0;
-  const rawTax = 0;
-  const calculatedTax = 0;
-  const grandTotal = fullFinalCost;
-  const finalTax = 0;
+  const grandTotal = serverGrandTotal > 0 ? serverGrandTotal : (subtotal + finalTax + extraCharges);
 
   // Sync remarks when estimate opens
   React.useEffect(() => {
@@ -288,6 +293,8 @@ export const EstimateReviewModal = ({ isOpen, onClose, estimate, onApprove, view
                   <th>Qty</th>
                   <th>Unit</th>
                   <th>Rate (₹)</th>
+                  <th>Design (₹)</th>
+                  <th>Other (₹)</th>
                   <th>Amount (₹)</th>
                 </tr>
               </thead>
@@ -300,6 +307,8 @@ export const EstimateReviewModal = ({ isOpen, onClose, estimate, onApprove, view
                     <td>{it.qty}</td>
                     <td>{it.unit}</td>
                     <td>₹{Number(it.rate || 0).toFixed(2)}</td>
+                    <td>₹{Number(it.designCharge || 0).toFixed(2)}</td>
+                    <td>₹{Number(it.otherCharge || 0).toFixed(2)}</td>
                     <td><strong>₹{Number(it.amount || 0).toFixed(2)}</strong></td>
                   </tr>
                 ))}
@@ -323,6 +332,24 @@ export const EstimateReviewModal = ({ isOpen, onClose, estimate, onApprove, view
                 <span>Subtotal:</span>
                 <span style={{ fontWeight: 600 }}>₹{subtotal.toFixed(2)}</span>
               </div>
+              {totalDesignCharge > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem", color: "#1e293b", marginBottom: "0.4rem" }}>
+                  <span>Design Charges (incl.):</span>
+                  <span style={{ fontWeight: 600 }}>₹{totalDesignCharge.toFixed(2)}</span>
+                </div>
+              )}
+              {totalOtherCharge > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem", color: "#1e293b", marginBottom: "0.4rem" }}>
+                  <span>Other Charges (incl.):</span>
+                  <span style={{ fontWeight: 600 }}>₹{totalOtherCharge.toFixed(2)}</span>
+                </div>
+              )}
+              {finalTax > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem", color: "#1e293b", marginBottom: "0.4rem" }}>
+                  <span>GST / Taxes:</span>
+                  <span style={{ fontWeight: 600 }}>₹{finalTax.toFixed(2)}</span>
+                </div>
+              )}
               {Number(rawJob.urgentCharge || 0) > 0 && (
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem", color: "#dc2626", marginBottom: "0.4rem" }}>
                   <span>Urgent Charge:</span>
@@ -337,7 +364,7 @@ export const EstimateReviewModal = ({ isOpen, onClose, estimate, onApprove, view
               )}
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "1.25rem", color: "var(--jf-primary)", fontWeight: 700, borderTop: "1px dashed var(--jf-border)", paddingTop: "0.5rem" }}>
                 <span>Grand Total:</span>
-                <span>₹{(grandTotal + Number(rawJob.urgentCharge || 0) + Number(rawJob.deliveryCharge || 0)).toFixed(2)}</span>
+                <span>₹{grandTotal.toFixed(2)}</span>
               </div>
             </div>
           </div>

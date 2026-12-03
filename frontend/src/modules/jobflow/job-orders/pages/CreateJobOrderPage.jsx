@@ -724,7 +724,7 @@ export const CreateJobOrderPage = ({ isModal = false, onClose, onSuccess }) => {
         grandTotal: cart.reduce((s, it) => s + Number(it.total || 0), 0) + (formData.priority === "URGENT" ? Number(urgentCharge || 0) : 0) + (formData.deliveryMethod === "Local Dispatch / Delivery" ? Number(deliveryCharge || 0) : 0),
         estimatedPrice: cart.reduce((s, it) => s + Number(it.total || 0), 0) + (formData.priority === "URGENT" ? Number(urgentCharge || 0) : 0) + (formData.deliveryMethod === "Local Dispatch / Delivery" ? Number(deliveryCharge || 0) : 0),
         totalAmount: cart.reduce((s, it) => s + Number(it.total || 0), 0) + (formData.priority === "URGENT" ? Number(urgentCharge || 0) : 0) + (formData.deliveryMethod === "Local Dispatch / Delivery" ? Number(deliveryCharge || 0) : 0),
-        items: cart.map((it, idx) => ({
+        items: cart.map(({ jobType: itemJobType, discount: _itemDiscount, ...it }, idx) => ({
           lineNo: idx + 1,
           itemName: it.description || it.particular || it.mediaType || it.itemType,
           quantity: Number(it.qty || 1),
@@ -734,30 +734,11 @@ export const CreateJobOrderPage = ({ isModal = false, onClose, onSuccess }) => {
           amount: Number(it.amount || 0),
           totalPrice: Number(it.total || 0),
           productType: it.mediaType || it.itemType,
-          specifications: {
-            productType: it.mediaType || it.itemType,
-            size: it.widthFeet && it.heightFeet ? `${it.widthFeet}x${it.heightFeet} ft (${it.areaFeet} Sq.Ft)` : it.size || "",
-          },
+          printingSide: it.side || it.printingSide || "SINGLE",
+          sides: it.side || it.sides || "SINGLE",
           ...it,
+          finishingServices: (itemJobType || formData.jobType) === "Print & Design" && Array.isArray(it.finishingServices) ? it.finishingServices : [],
         })),
-        specs: {
-          jobType: cart[0]?.jobType || formData.jobType || "Print Only",
-          productType: formData.productType,
-          quantity: cart.reduce((s, it) => s + Number(it.qty || 1), 0) || 1,
-        urgentCharge: formData.priority === "URGENT" ? Number(urgentCharge || 0) : 0,
-        deliveryCharge: formData.deliveryMethod === "Local Dispatch / Delivery" ? Number(deliveryCharge || 0) : 0,
-          unitPrice: currentUnitPrice,
-          productCost: productCost,
-          paperType: formData.paperType,
-          paperGsm: formData.paperGsm,
-          size: formData.size,
-          color: formData.color,
-          printingSide: formData.printingSide,
-          lamination: (formData.finishingServices.find((s) => s.name?.toLowerCase().includes("lamination"))?.config) || formData.lamination || "",
-          finishing: otherFinishingServices.map((s) => s.name).join(", ") || formData.finishing || "",
-        },
-        finishingServices: formData.finishingServices,
-        additionalServices: formData.additionalServices,
         // The File objects themselves are uploaded after the job exists; only the names are sent here
         attachments: formData.uploadedFiles.map(({ file, ...meta }) => meta),
       };
@@ -808,43 +789,31 @@ export const CreateJobOrderPage = ({ isModal = false, onClose, onSuccess }) => {
       } else {
         if (newId) {
           try {
-            const qty = Number(formData.quantity) || 1;
-            const baseRate = currentUnitPrice;
-            const estimateItems = [
-              {
-                lineNo: 1,
-                itemName: formData.jobTitle || `${formData.productType || "Print Job"} - ${qty} pcs`,
-                description: `${formData.paperType || "Standard"} ${formData.paperGsm || ""} (${formData.size || "Standard"})`,
-                unitRate: baseRate,
-                unitPrice: baseRate,
-                quantity: qty,
-                amount: productCost,
-                totalPrice: productCost,
-                unit: "PCS",
-                taxRate: 0,
-              },
-              ...(formData.finishingServices || []).map((svc, idx) => ({
-                lineNo: idx + 2,
-                itemName: `Finishing: ${svc.name}`,
-                description: `${svc.config || "Standard"} (${svc.quantity || qty} ${svc.unit || "sheets"})`,
-                unitRate: Number(svc.unitPrice) || 0,
-                unitPrice: Number(svc.unitPrice) || 0,
-                quantity: Number(svc.quantity) || qty,
-                unit: (svc.unit || "PCS").toUpperCase(),
-                amount: finishingRowTotal(svc),
-                totalPrice: finishingRowTotal(svc),
-                taxRate: 0,
-              })),
-            ];
+            const estimateItems = cart.map((it, idx) => ({
+              lineNo: idx + 1,
+              itemName: it.description || it.particular || it.mediaType || it.itemType,
+              description: it.description || it.particular || it.mediaType || String(),
+              unitRate: Number(it.rate || 0),
+              unitPrice: Number(it.rate || 0),
+              quantity: Number(it.qty || 1),
+              unit: it.unit || String.fromCharCode(78,111,115),
+              taxRate: Number(it.taxPercent || 0),
+              taxPercent: Number(it.taxPercent || 0),
+              includingTax: Boolean(it.includingTax),
+              designCharge: Number(it.designCharge || 0),
+              otherCharge: Number(it.otherCharge || 0),
+              amount: Number(it.amount || 0),
+              totalPrice: Number(it.total || 0),
+            }));
             await jobFlowApi.submitEstimate(newId, {
               items: estimateItems,
               finishingServices: formData.finishingServices || [],
-              subtotal: grandTotal,
-              grandTotal: grandTotal,
-              total: grandTotal,
+              subtotal: payload.subtotal,
+              grandTotal: payload.grandTotal,
+              total: payload.grandTotal,
               discountAmount: 0,
               taxRate: 0,
-              taxAmount: 0,
+              taxAmount: cart.reduce((s, it) => s + Number(it.taxAmount || 0), 0),
             });
           } catch (e) {
             console.warn("Auto submit estimate:", e);

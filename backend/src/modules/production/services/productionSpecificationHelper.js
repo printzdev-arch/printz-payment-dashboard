@@ -13,7 +13,8 @@ const SUPPORTED_OPERATIONS = {
   FOILING: { code: "FOILING", name: "Foil Stamping", category: "SURFACE", precedence: 25, estimatedMinutes: 25 },
   UV_COATING: { code: "UV_COATING", name: "UV Coating / Spot UV", category: "SURFACE", precedence: 30, estimatedMinutes: 20 },
   DIE_CUTTING: { code: "DIE_CUTTING", name: "Die-Cutting", category: "SHAPING", precedence: 40, estimatedMinutes: 25 },
-  CUTTING: { code: "CUTTING", name: "Cutting / Trimming", category: "SHAPING", precedence: 45, estimatedMinutes: 15 },
+  CUTTING: { code: "CUTTING", name: "Cutting", category: "SHAPING", precedence: 45, estimatedMinutes: 15 },
+  TRIMMING: { code: "TRIMMING", name: "Trimming", category: "SHAPING", precedence: 46, estimatedMinutes: 15 },
   CREASING: { code: "CREASING", name: "Creasing / Scoring", category: "SHAPING", precedence: 50, estimatedMinutes: 15 },
   PERFORATION: { code: "PERFORATION", name: "Perforation", category: "SHAPING", precedence: 55, estimatedMinutes: 15 },
   FOLDING: { code: "FOLDING", name: "Folding", category: "ASSEMBLY", precedence: 60, estimatedMinutes: 20 },
@@ -43,7 +44,8 @@ function normalizeOperationCode(raw) {
   if (str.includes("lamina") || str.includes("matte") || str.includes("gloss") || str.includes("soft touch") || str.includes("velvet")) return "LAMINATION";
   if (str.includes("creas") || str.includes("score") || str.includes("scoring")) return "CREASING";
   if (str.includes("perforat")) return "PERFORATION";
-  if (str.includes("cut") || str.includes("trim") || str.includes("guillotine") || str.includes("slit")) return "CUTTING";
+  if (str.includes("trim")) return "TRIMMING";
+  if (str.includes("cut") || str.includes("guillotine") || str.includes("slit")) return "CUTTING";
   if (str.includes("fold") || str.includes("half fold") || str.includes("tri fold") || str.includes("z fold")) return "FOLDING";
   if (str.includes("perfect bind") || str.includes("booklet bind") || str.includes("paperback")) return "PERFECT_BINDING";
   if (str.includes("bind") || str.includes("saddle") || str.includes("stitch") || str.includes("wire") || str.includes("spiral") || str.includes("comb")) return "BINDING";
@@ -51,7 +53,9 @@ function normalizeOperationCode(raw) {
   if (str.includes("number")) return "NUMBERING";
   if (str.includes("pack") || str.includes("box") || str.includes("wrap") || str.includes("shrink") || str.includes("bundle")) return "PACKING";
 
-  return null;
+  // Fallback for custom Master Controls finishing services (e.g. "Eyeleting" -> "EYELETING")
+  const dynamicCode = upper.replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  return dynamicCode || null;
 }
 
 /**
@@ -65,7 +69,7 @@ function extractFinishingRequirements(item = {}, job = {}) {
     if (!opCode || opCode === "PRINT") return; // PRINT is handled as base
     if (addedCodes.has(opCode)) return; // Prevent duplicate operation of the same type
     addedCodes.add(opCode);
-    const meta = SUPPORTED_OPERATIONS[opCode] || { name: opCode, precedence: 50, estimatedMinutes: 15 };
+    const meta = SUPPORTED_OPERATIONS[opCode] || { name: name || opCode, category: "FINISHING", precedence: 50, estimatedMinutes: 15 };
     requirements.push({
       opCode,
       name: name || meta.name,
@@ -84,6 +88,17 @@ function extractFinishingRequirements(item = {}, job = {}) {
       const opCode = normalizeOperationCode(rawText);
       if (opCode) {
         addReq(opCode, typeof f === "object" ? f.name : rawText, f.config, f.notes, f.sequence || (idx + 1));
+      }
+    });
+  }
+
+  // 1b. From item.finishingServices[] (array of strings from JobOrderItemModal)
+  if (Array.isArray(item.finishingServices)) {
+    item.finishingServices.forEach((f, idx) => {
+      const rawText = typeof f === "string" ? f : (f.name || f.code || f.service || "");
+      const opCode = normalizeOperationCode(rawText);
+      if (opCode) {
+        addReq(opCode, rawText, "", "", idx + 1);
       }
     });
   }
@@ -217,7 +232,7 @@ function deriveDynamicOperations(item = {}, job = {}, customOverrides = null) {
         estimatedMinutes: Number(op.estimatedMinutes) || meta.estimatedMinutes,
         status: op.status || "PENDING",
         remarks: op.remarks || "",
-        isMandatory: code === "PRINT" || code === "PACKING",
+        isMandatory: code === "PRINT",
       };
     });
   }
@@ -283,25 +298,27 @@ function deriveDynamicOperations(item = {}, job = {}, customOverrides = null) {
     });
   });
 
-  // 3. PACKING: Final packaging & labeling operation
+  // 3. PACKING: Only included when Packing is requested in finishing services
   const packingReq = finishingReqs.find((r) => r.opCode === "PACKING");
-  operations.push({
-    sequenceNo: seq++,
-    operation: "PACKING",
-    operationCode: "PACKING",
-    operationName: packingReq ? packingReq.name : "Packing & Bundling",
-    category: "PACKING",
-    machine: "",
-    machineId: null,
-    assignedEmployeeId: null,
-    plannedQty,
-    inputQty: plannedQty,
-    completedQty: 0,
-    estimatedMinutes: 10,
-    status: "PENDING",
-    remarks: packingReq?.config || "Final boxing, bundling and QC labeling",
-    isMandatory: true,
-  });
+  if (packingReq) {
+    operations.push({
+      sequenceNo: seq++,
+      operation: "PACKING",
+      operationCode: "PACKING",
+      operationName: packingReq.name || "Packing & Bundling",
+      category: "PACKING",
+      machine: "",
+      machineId: null,
+      assignedEmployeeId: null,
+      plannedQty,
+      inputQty: plannedQty,
+      completedQty: 0,
+      estimatedMinutes: 10,
+      status: "PENDING",
+      remarks: packingReq.config || "Final boxing, bundling and QC labeling",
+      isMandatory: false,
+    });
+  }
 
   return operations;
 }

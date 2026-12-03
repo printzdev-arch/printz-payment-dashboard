@@ -325,7 +325,6 @@ export const InvoiceEditorSection = ({
       taxRate: rate,
     }));
     setItems(updated);
-    setAdditionalCharges((prev) => (prev || []).map((c) => ({ ...c, taxRate: rate })));
   };
 
   // Every line carries a GST rate; a line without one uses the invoice's selected GST rate
@@ -338,7 +337,7 @@ export const InvoiceEditorSection = ({
   // The part of every save / calculate request that the totals depend on
   const invoicePayloadBase = () => ({
     items: withTaxRates(items),
-    additionalCharges: withTaxRates(additionalCharges),
+    additionalCharges: additionalCharges || [],
     ...discountToPayload(discountMode, discountPercent, discountAmount),
     gstRate: Number(gstRate) || 0,
     paymentPlan,
@@ -358,7 +357,7 @@ export const InvoiceEditorSection = ({
     const estAmount = Number(snapshot?.subtotal || snapshot?.estimatedPrice || snapshot?.grandTotal || 0);
     const totals = calculateInvoiceTotals({
       items: withTaxRates(itemsList, gRate),
-      additionalCharges: withTaxRates(chargesList, gRate),
+      additionalCharges: chargesList || [],
       discountType: discount.discountType,
       discountValue: discount.discountValue,
       estimateAmount: estAmount,
@@ -600,19 +599,13 @@ export const InvoiceEditorSection = ({
           cgstTotal: cgstCalculated,
           sgstTotal: sgstCalculated,
           grandTotal: currentGrand,
-          advanceApplied: isSettlingBalance ? currentGrand : effectiveAdvancePreviouslyPaid,
-          balanceDue: isSettlingBalance ? 0 : currentBalDue,
+          advanceApplied: effectiveAdvancePreviouslyPaid,
+          balanceDue: currentBalDue,
           variancePercentage: currentInv.variancePercentage || 0,
           approvalRequired: currentInv.status === "PENDING_APPROVAL",
         });
 
-        if (isSettlingBalance) {
-          setAdvanceType("PERCENTAGE");
-          setAdvanceInput("100");
-          setBalanceCollectedInput("");
-        } else {
-          setBalanceCollectedInput("");
-        }
+        setBalanceCollectedInput("");
       } else {
         // Build items from snapshot or job order with full descriptions and finishing services
         const specs = mergedSnapshot.specs || mergedSnapshot.specifications || {};
@@ -650,6 +643,9 @@ export const InvoiceEditorSection = ({
               description: desc,
               quantity: q,
               unitPrice: r,
+              designCharge: Number(it.designCharge || 0),
+              otherCharge: Number(it.otherCharge || 0),
+              includingTax: Boolean(it.includingTax),
               taxRate: (it.taxRate !== undefined && it.taxRate !== null && !isNaN(Number(it.taxRate))) ? Number(it.taxRate) : initialGstRate,
             };
           });
@@ -1330,15 +1326,17 @@ export const InvoiceEditorSection = ({
             <thead>
               <tr>
                 <th>Item Description</th>
-                <th style={{ width: "110px" }}>Qty</th>
-                <th style={{ width: "130px" }}>Unit Price (₹)</th>
+                <th style={{ width: "90px" }}>Qty</th>
+                <th style={{ width: "120px" }}>Unit Price (₹)</th>
+                <th style={{ width: "110px" }}>Design (₹)</th>
+                <th style={{ width: "110px" }}>Other (₹)</th>
                 <th style={{ width: "130px", textAlign: "right" }}>Total (₹)</th>
               </tr>
             </thead>
             <tbody>
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={4} style={{ textAlign: "center", padding: "1.75rem", color: "#1e293b" }}>
+                  <td colSpan={6} style={{ textAlign: "center", padding: "1.75rem", color: "#1e293b" }}>
                     {jobSnapshot ? (
                       <div>This job order has no billable items.</div>
                     ) : (
@@ -1353,7 +1351,11 @@ export const InvoiceEditorSection = ({
                 </tr>
               ) : (
                 items.map((it, idx) => {
-                  const lineTotal = Math.round(Number(it.quantity || 0) * Number(it.unitPrice || 0) * 100) / 100;
+                  const itemRate = Number(it.taxRate ?? it.taxPercent ?? gstRate ?? 0);
+                  const grossLine = Math.round((Number(it.quantity || 0) * Number(it.unitPrice || 0) + Number(it.designCharge || 0) + Number(it.otherCharge || 0)) * 100) / 100;
+                  const lineTotal = it.includingTax && itemRate > 0
+                    ? Math.round((grossLine / (1 + itemRate / 100)) * 100) / 100
+                    : grossLine;
                 return (
                     <tr key={idx}>
                       <td>
@@ -1366,11 +1368,13 @@ export const InvoiceEditorSection = ({
                           title="The item follows the approved estimate and cannot be edited"
                         />
                         <div style={{ fontSize: "0.74rem", color: "#059669", fontWeight: 600, marginTop: "0.25rem", paddingLeft: "0.25rem" }}>
-                          GST: {Number(it.taxRate ?? it.taxPercent ?? gstRate ?? 0)}%
+                          GST: {itemRate}%{it.includingTax ? " (Incl.)" : ""}
                         </div>
                       </td>
                       <td style={{ fontWeight: 600 }}>{Number(it.quantity || 0)}</td>
                       <td style={{ fontWeight: 600 }}>₹ {Number(it.unitPrice || 0).toFixed(2)}</td>
+                      <td style={{ fontWeight: 600 }}>₹ {Number(it.designCharge || 0).toFixed(2)}</td>
+                      <td style={{ fontWeight: 600 }}>₹ {Number(it.otherCharge || 0).toFixed(2)}</td>
                       <td style={{ textAlign: "right", fontWeight: 600 }}>
                         ₹ {lineTotal.toFixed(2)}
                       </td>
@@ -2210,6 +2214,12 @@ export const InvoiceEditorSection = ({
                 <span>₹ {Number((calcResult.cgstTotal || 0) + (calcResult.sgstTotal || 0)).toFixed(2)}</span>
               </div>
             )}
+            {(additionalCharges || []).filter((ch) => Number(ch.amount || 0) > 0).map((ch, idx) => (
+              <div key={idx} className="invoice-calc-row">
+                <span>{ch.label || "Additional Charge"}:</span>
+                <span>₹ {Number(ch.amount || 0).toFixed(2)}</span>
+              </div>
+            ))}
             <div className="invoice-calc-row total">
               <span>Grand Total:</span>
               <span>₹ {Number(calcResult.grandTotal || 0).toFixed(2)}</span>

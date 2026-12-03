@@ -39,7 +39,6 @@ export function calculateLineItem(rawItem = {}) {
   const rate = Math.max(0, Number(rawItem.rate ?? 0));
   const designCharge = Math.max(0, Number(rawItem.designCharge ?? 0));
   const otherCharge = Math.max(0, Number(rawItem.otherCharge ?? 0));
-  const discount = Math.max(0, Number(rawItem.discount ?? 0));
   const includingTax = Boolean(rawItem.includingTax);
   const taxLabel = rawItem.taxLabel || "GST-18";
   const taxPercent =
@@ -73,7 +72,7 @@ export function calculateLineItem(rawItem = {}) {
       ? round2(designCharge + otherCharge)
       : 0;
 
-  const grossLine = Math.max(0, round2(baseAmount + extraCharges - discount));
+  const grossLine = Math.max(0, round2(baseAmount + extraCharges));
 
   let amount = 0;
   let taxAmount = 0;
@@ -104,7 +103,6 @@ export function calculateLineItem(rawItem = {}) {
     rate,
     designCharge,
     otherCharge,
-    discount,
     includingTax,
     taxLabel,
     taxPercent,

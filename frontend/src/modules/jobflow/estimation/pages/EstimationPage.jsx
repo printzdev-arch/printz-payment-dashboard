@@ -88,15 +88,13 @@ export const EstimationPage = () => {
 
         const subtotalAmt = productBaseCost;
 
-        // Full final cost must include base product cost plus all finishing services
-        const fullFinalCost = Math.max(
-          Number(job.grandTotal || 0),
-          Number(job.totalAmount || 0),
-          Number(job.estimatedPrice || 0),
-          productBaseCost + finishingTotal
-        );
+        const hasServerGrandTotal = Number(job.grandTotal || job.totalAmount || job.estimatedPrice || 0) > 0;
+        const extraCharges = Number(job.urgentCharge || 0) + Number(job.deliveryCharge || 0);
+        const fullFinalCost = hasServerGrandTotal
+          ? Math.max(Number(job.grandTotal || 0), Number(job.totalAmount || 0), Number(job.estimatedPrice || 0))
+          : (productBaseCost + finishingTotal + extraCharges);
 
-        const grandAmt = fullFinalCost > 0 ? fullFinalCost : (productBaseCost + finishingTotal);
+        const grandAmt = fullFinalCost;
         const unitRate = productUnitRate;
 
         const isApproved = job.estimationStatus === "APPROVED" || [
@@ -144,8 +142,9 @@ export const EstimationPage = () => {
                 const lineQty = Number(it.quantity || it.qty || qty);
                 const lineAmount = isFinishingLine
                   ? Number(it.amount || it.totalPrice || (lineQty * lineRate))
-                  : Number(job.specs?.productCost || (lineQty * lineRate) || productBaseCost);
+                  : Number(it.amount || it.totalPrice || job.specs?.productCost || (lineQty * lineRate) || productBaseCost);
                 return {
+                  ...it,
                   name: it.itemName || it.name || job.title || "Print Job Order",
                   itemName: it.itemName || it.name || job.title || "Print Job Order",
                   spec: it.description || it.spec || job.specs?.paperType || "Standard Print Specifications",
@@ -153,6 +152,10 @@ export const EstimationPage = () => {
                   unit: it.unit || "PCS",
                   rate: lineRate,
                   amount: lineAmount,
+                  totalPrice: Number(it.totalPrice || lineAmount),
+                  taxAmount: Number(it.taxAmount || 0),
+                  designCharge: Number(it.designCharge || 0),
+                  otherCharge: Number(it.otherCharge || 0),
                 };
               })
             : [
@@ -322,9 +325,9 @@ export const EstimationPage = () => {
               key: "amount",
               label: "Amount (₹)",
               sortable: true,
-              render: (val, row) => (
+              render: (val) => (
                 <strong>
-                  ₹{(Number(val || 0) + Number(row?.raw?.urgentCharge || row?.urgentCharge || 0) + Number(row?.raw?.deliveryCharge || row?.deliveryCharge || 0)).toFixed(2)}
+                  ₹{Number(val || 0).toFixed(2)}
                 </strong>
               ),
             },

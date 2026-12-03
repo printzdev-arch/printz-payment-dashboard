@@ -27,14 +27,28 @@ class JobEstimateService {
       return Number.isFinite(n) && n > 0 ? n : 0;
     };
 
+    const taxValues = [];
+    const totals = [];
     const amounts = items.map((it) => {
       const qty = num(it.quantity ?? it.qty);
       const rate = num(it.unitRate || it.unitPrice || it.rate);
-      const itemAmount = round2(qty * rate);
-      subtotal += itemAmount;
-      const taxRate = Math.min(100, num(it.taxRate));
-      tax += (itemAmount * taxRate) / 100;
-      return itemAmount;
+      const baseAmount = String(it.itemType || "").toUpperCase() === "OFFSET" && rate > 0 && qty > 0 && it.amount ? num(it.amount) : round2(qty * rate);
+      const extraCharges = round2(num(it.designCharge) + num(it.otherCharge));
+      const grossLine = round2(baseAmount + extraCharges);
+      const taxRate = Math.min(100, num(it.taxRate !== undefined && Number(it.taxRate) > 0 ? it.taxRate : it.taxPercent));
+      let taxable = grossLine;
+      let itemTax = 0;
+      if (it.includingTax && taxRate > 0) {
+        taxable = round2(grossLine / (1 + taxRate / 100));
+        itemTax = round2(grossLine - taxable);
+      } else if (taxRate > 0) {
+        itemTax = round2((taxable * taxRate) / 100);
+      }
+      subtotal += taxable;
+      tax += itemTax;
+      taxValues.push(itemTax);
+      totals.push(round2(taxable + itemTax));
+      return taxable;
     });
     subtotal = round2(subtotal);
 
@@ -48,7 +62,7 @@ class JobEstimateService {
     const taxAmount = round2(tax * factor);
     const grandTotal = round2(subtotal - disc + taxAmount);
 
-    return { amounts, subtotal, discount: disc, taxAmount, grandTotal };
+    return { amounts, totals, taxValues, subtotal, discount: disc, taxAmount, grandTotal };
   }
 
   static assertDiscountAllowed(subtotal, discount, user) {
@@ -89,8 +103,14 @@ class JobEstimateService {
           it.unitPrice = Number(l.unitRate);
         }
         if (l.taxRate !== undefined) it.taxRate = Number(l.taxRate);
-        it.amount = roundMoney(it.quantity * it.unitRate);
-        it.totalPrice = it.amount;
+        if (l.taxPercent !== undefined) it.taxPercent = Number(l.taxPercent);
+        if (l.includingTax !== undefined) it.includingTax = Boolean(l.includingTax);
+        if (l.designCharge !== undefined) it.designCharge = Number(l.designCharge) || 0;
+        if (l.otherCharge !== undefined) it.otherCharge = Number(l.otherCharge) || 0;
+        const itemTotals = this.calculateTotals([it], 0);
+        it.amount = itemTotals.amounts[0] ?? roundMoney(it.quantity * it.unitRate);
+        it.taxAmount = itemTotals.taxValues?.[0] ?? it.taxAmount ?? 0;
+        it.totalPrice = itemTotals.totals?.[0] ?? it.amount;
         await it.save();
       }
     }
@@ -143,8 +163,9 @@ class JobEstimateService {
       (it) => it.itemName?.toLowerCase().includes("finishing") || it.itemType === "FINISHING"
     );
 
+    const extraCharges = Number(job.urgentCharge || 0) + Number(job.deliveryCharge || 0);
     const finalGrandTotal = Math.max(
-      c.grandTotal + (hasFinishingInItems ? 0 : finishingTotal),
+      roundMoney(c.grandTotal + (hasFinishingInItems ? 0 : finishingTotal) + extraCharges),
       Number(estimateData.total || estimateData.grandTotal || 0)
     );
 
@@ -154,6 +175,7 @@ class JobEstimateService {
     job.grandTotal = finalGrandTotal;
     job.totalAmount = finalGrandTotal;
     job.estimatedPrice = finalGrandTotal;
+    job.balanceDue = Math.max(0, roundMoney(finalGrandTotal - Number(job.paidAmount || 0)));
     await job.save();
 
     // Expire older pending estimate approvals
@@ -385,16 +407,21 @@ class JobEstimateService {
         : {}),
       ...(Array.isArray(approveData.items) && approveData.items.length > 0
         ? {
-            items: approveData.items.map((it, idx) => ({
-              lineNo: idx + 1,
-              itemName: it.itemName || it.name || "Print Item",
-              description: it.description || it.spec || "",
-              quantity: Number(it.quantity || it.qty || 1),
-              unit: it.unit || "PCS",
-              unitRate: Number(it.unitRate || it.unitPrice || it.rate || 0),
-              unitPrice: Number(it.unitPrice || it.unitRate || it.rate || 0),
-              amount: Number(it.amount || 0),
-            })),
+            items: approveData.items.map((it, idx) => {
+              const existing = (Array.isArray(job.items) ? job.items : [])[idx];
+              const base = existing?.toObject ? existing.toObject() : (existing || {});
+              return {
+                ...base,
+                lineNo: idx + 1,
+                itemName: it.itemName || it.name || base.itemName || "Print Item",
+                description: it.description || it.spec || base.description || "",
+                quantity: Number(it.quantity || it.qty || base.quantity || 1),
+                unit: it.unit || base.unit || "PCS",
+                unitRate: Number(it.unitRate || it.unitPrice || it.rate || base.unitRate || 0),
+                unitPrice: Number(it.unitPrice || it.unitRate || it.rate || base.unitPrice || 0),
+                amount: Number(it.amount ?? base.amount ?? 0),
+              };
+            }),
           }
         : {}),
       approvedPricing: pricing,

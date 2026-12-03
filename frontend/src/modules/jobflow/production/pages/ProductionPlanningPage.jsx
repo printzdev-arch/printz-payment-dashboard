@@ -31,6 +31,8 @@ import {
   X,
 } from "lucide-react";
 import productionApi from "../api/productionApi";
+import api from "../../../../shared/services/api";
+import { jobOrdersApi } from "../../job-orders/api/jobOrdersApi";
 import JobTypeBadge from "../../shared/components/JobTypeBadge";
 import "../styles/production-planning.css";
 import "../styles/production-theme.css";
@@ -52,7 +54,8 @@ const OPERATION_TYPES = [
   { code: "FOILING", name: "Foil Stamping" },
   { code: "UV_COATING", name: "UV Coating / Spot UV" },
   { code: "DIE_CUTTING", name: "Die-Cutting" },
-  { code: "CUTTING", name: "Cutting / Trimming" },
+  { code: "CUTTING", name: "Cutting" },
+  { code: "TRIMMING", name: "Trimming" },
   { code: "CREASING", name: "Creasing / Scoring" },
   { code: "PERFORATION", name: "Perforation" },
   { code: "FOLDING", name: "Folding" },
@@ -67,6 +70,7 @@ const OP_ICONS = {
   PRINT: Printer,
   LAMINATION: Layers,
   CUTTING: Scissors,
+  TRIMMING: Scissors,
   DIE_CUTTING: Scissors,
   CREASING: Scissors,
   FOLDING: BookOpen,
@@ -175,7 +179,7 @@ const mapRow = (row) => {
     productName: row.productName || specs.productName || "Print Job",
     items: Array.isArray(row.items) ? row.items : [],
     quantity: Number(row.requiredQuantity) || 0,
-    unit: row.unit || "pcs",
+    unit: row.items?.[0]?.unit || row.unit || "pcs",
     dueDate: row.dueDate || null,
     priority: String(row.priority || "NORMAL").toUpperCase(),
     status: row.status || "UNASSIGNED",
@@ -186,10 +190,17 @@ const mapRow = (row) => {
     notes: row.notes || "",
     manager: row.productionManager || "",
     specialInstructions: specs.specialInstructions || row.specialInstructions || "",
-    artwork: {
-      url: row.approvedSample?.fileUrl || row.approvedSample?.thumbnailUrl || "",
-      thumb: row.approvedSample?.thumbnailUrl || row.approvedSample?.fileUrl || "",
-    },
+    artwork: (() => {
+      const rawUrl = row.approvedSample?.fileUrl || row.approvedSample?.thumbnailUrl || row.designProofUrl || "";
+      const rawThumb = row.approvedSample?.thumbnailUrl || row.approvedSample?.fileUrl || row.designProofUrl || "";
+      const resolveUrl = (u) => {
+        if (!u) return "";
+        if (/^https?:\/\//i.test(u) || u.startsWith("data:") || u.startsWith("blob:")) return u;
+        const base = String(api.defaults.baseURL || "").replace(/\/api\/?$/, "");
+        return base ? `${base}${u.startsWith("/") ? "" : "/"}${u}` : u;
+      };
+      return { url: resolveUrl(rawUrl), thumb: resolveUrl(rawThumb) };
+    })(),
     specs: {
       size: specs.size && specs.size !== "Standard" ? specs.size : "",
       paper: [specs.material && specs.material !== "Standard Paper" ? specs.material : "", specs.paperGsm && `${specs.paperGsm} GSM`].filter(Boolean).join(" · "),
@@ -329,9 +340,55 @@ function Modal({ title, onClose, children }) {
 /* Operation form                                                             */
 /* ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ */
 
+function toDynamicOperationCode(raw) {
+  const str = String(raw || "").trim();
+  if (!str) return "";
+  const low = str.toLowerCase().replace(/[-_]/g, " ");
+  if (low.includes("prepress") || low.includes("plate") || low.includes("imposition")) return "PREPRESS";
+  if (low.includes("print") || low === "pr") return "PRINT";
+  if (low.includes("spot uv") || low.includes("uv coating") || low.includes("varnish") || low.startsWith("uv")) return "UV_COATING";
+  if (low.includes("foil") || low.includes("stamping")) return "FOILING";
+  if (low.includes("die cut") || low.includes("diecut")) return "DIE_CUTTING";
+  if (low.includes("lamina")) return "LAMINATION";
+  if (low.includes("creas") || low.includes("scor")) return "CREASING";
+  if (low.includes("perforat")) return "PERFORATION";
+  if (low.includes("trim")) return "TRIMMING";
+  if (low.includes("cut") || low.includes("guillotine") || low.includes("slit")) return "CUTTING";
+  if (low.includes("fold")) return "FOLDING";
+  if (low.includes("perfect bind")) return "PERFECT_BINDING";
+  if (low.includes("bind")) return "BINDING";
+  if (low.includes("mount")) return "MOUNTING";
+  if (low.includes("number")) return "NUMBERING";
+  if (low.includes("pack") || low.includes("box") || low.includes("wrap") || low.includes("bundle")) return "PACKING";
+  return str.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+
 function OperationForm({ initial, onCancel, onSubmit }) {
   const [form, setForm] = useState(initial);
+  const [masterServices, setMasterServices] = useState([]);
   const update = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+
+  useEffect(() => {
+    let mounted = true;
+    jobOrdersApi.getFinishingServices().then((list) => {
+      if (mounted && Array.isArray(list)) setMasterServices(list);
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  const operationOptions = useMemo(() => {
+    const map = new Map(OPERATION_TYPES.map((t) => [t.code, t]));
+    masterServices.forEach((svc) => {
+      const code = toDynamicOperationCode(svc);
+      if (code && !map.has(code)) {
+        map.set(code, { code, name: svc });
+      }
+    });
+    if (initial?.operationCode && !map.has(initial.operationCode)) {
+      map.set(initial.operationCode, { code: initial.operationCode, name: initial.operationName || initial.operationCode });
+    }
+    return Array.from(map.values());
+  }, [masterServices, initial]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -340,7 +397,7 @@ function OperationForm({ initial, onCancel, onSubmit }) {
       toast.error("Enter the estimated minutes for this operation.");
       return;
     }
-    const type = OPERATION_TYPES.find((t) => t.code === form.operationCode) || OPERATION_TYPES[0];
+    const type = operationOptions.find((t) => t.code === form.operationCode) || operationOptions[0];
     onSubmit({ ...form, operationCode: type.code, operationName: type.name, estimatedMinutes: minutes });
   };
 
@@ -350,7 +407,7 @@ function OperationForm({ initial, onCancel, onSubmit }) {
         <div className="pp-form-grid">
           <Field label="Operation" required>
             <StyledSelect className="pp-select" value={form.operationCode} disabled={Boolean(form.required)} title={form.required ? "Required by the job order" : undefined} onChange={(e) => update("operationCode", e.target.value)}>
-              {OPERATION_TYPES.map((t) => (
+              {operationOptions.map((t) => (
                 <option key={t.code} value={t.code}>{t.name}</option>
               ))}
             </StyledSelect>
@@ -708,15 +765,48 @@ function PlanProductionView({ job, onBack, onDone }) {
         <div className="pp-side-column">
           <section className="pp-card pp-card--compact pp-card--grow">
             <h4 className="pp-label">Item Specifications</h4>
-            <dl className="pp-spec-list">
-              <div><dt>Description</dt><dd>{job.items?.[0]?.description || "—"}</dd></div>
-              <div><dt>Media Type</dt><dd>{job.items?.[0]?.mediaType || job.items?.[0]?.itemName || job.productName || "—"}</dd></div>
-              <div><dt>Dimensions</dt><dd>{job.items?.[0]?.widthValue && job.items?.[0]?.heightValue ? `${job.items[0].widthValue} ${job.items[0].widthUnit || "inch"} × ${job.items[0].heightValue} ${job.items[0].heightUnit || "inch"} (${job.items[0].widthFeet}×${job.items[0].heightFeet} ft)` : job.items?.[0]?.specifications?.size || job.items?.[0]?.size || job.specs?.size || "—"}</dd></div>
-              {job.items?.[0]?.areaFeet ? <div><dt>Area (Sq.Ft)</dt><dd>{job.items[0].areaFeet}</dd></div> : null}
-              <div><dt>Qty & Unit</dt><dd>{job.items?.[0] ? `${job.items[0].quantity || job.items[0].qty || 1} ${job.items[0].unit || "Nos"}` : job.quantity ? `${job.quantity} ${job.unit || "pcs"}` : "—"}</dd></div>
-              <div><dt>Job Type</dt><dd>{job.items?.[0]?.jobType || job.jobType || "—"}</dd></div>
-              <div><dt>Finishing</dt><dd>{(Array.isArray(job.items?.[0]?.finishingServices) && job.items[0].finishingServices.length > 0 ? job.items[0].finishingServices.join(", ") : job.specs?.finishing) || "—"}</dd></div>
-            </dl>
+            {(() => {
+              const item = job.items?.[0] || null;
+              const orderJobType = job.jobType || "";
+              const isPrintAndDesign = String(orderJobType).trim().toLowerCase() === "print & design";
+              const printTypeParts = [
+                item?.printingType || item?.itemType || "",
+                item?.printingSide && item.printingSide !== "SINGLE"
+                  ? item.printingSide
+                  : item?.sides && item.sides !== "SINGLE"
+                  ? item.sides
+                  : "",
+              ].filter(Boolean);
+              const dimensionsText =
+                item?.widthValue && item?.heightValue
+                  ? `${item.widthValue} ${item.widthUnit || "inch"} × ${item.heightValue} ${item.heightUnit || "inch"} (${item.widthFeet}×${item.heightFeet} ft)`
+                  : item?.specifications?.size || (typeof item?.size === "string" ? item.size : "") || job.specs?.size || "—";
+              const finishingList = Array.isArray(item?.finishingServices) ? item.finishingServices.filter(Boolean) : [];
+
+              return (
+                <dl className="pp-spec-list">
+                  <div><dt>Description</dt><dd>{item?.description || "—"}</dd></div>
+                  {printTypeParts.length > 0 && (
+                    <div><dt>Print Type</dt><dd>{printTypeParts.join(" · ")}</dd></div>
+                  )}
+                  <div><dt>Media Type</dt><dd>{item?.mediaType || item?.paperType || item?.particular || item?.itemName || job.productName || "—"}</dd></div>
+                  {item?.particular && item.particular !== (item?.mediaType || item?.itemName) && (
+                    <div><dt>Particular</dt><dd>{item.particular}</dd></div>
+                  )}
+                  {item?.hsnSac && String(item.hsnSac) !== "0" && (
+                    <div><dt>HSN / SAC</dt><dd>{item.hsnSac}</dd></div>
+                  )}
+                  <div><dt>Dimensions</dt><dd>{dimensionsText}</dd></div>
+                  {Number(item?.areaFeet) > 0 && <div><dt>Area (Sq.Ft)</dt><dd>{item.areaFeet}</dd></div>}
+                  {Number(item?.sheetQty) > 0 && <div><dt>Sheet Qty</dt><dd>{item.sheetQty}</dd></div>}
+                  <div><dt>Qty &amp; Unit</dt><dd>{item ? `${item.quantity || item.qty || 1} ${item.unit || "Nos"}` : job.quantity ? `${job.quantity} ${job.unit || "pcs"}` : "—"}</dd></div>
+                  <div><dt>Job Type</dt><dd>{orderJobType || "—"}</dd></div>
+                  {isPrintAndDesign && (
+                    <div><dt>Finishing</dt><dd>{(finishingList.length > 0 ? finishingList.join(", ") : job.specs?.finishing) || "—"}</dd></div>
+                  )}
+                </dl>
+              );
+            })()}
           </section>
         </div>
       </div>
@@ -934,19 +1024,6 @@ function PlanProductionView({ job, onBack, onDone }) {
             </div>
           )}
 
-          <div className="pp-form-grid">
-            <Field label="Production Priority">
-              <div className={`pp-select-wrap pp-select-wrap--flag pp-select-wrap--${priorityTone(schedule.priority)}`}>
-                <Flag size={14} className="pp-select-flag" />
-                <StyledSelect searchable={false} className="pp-select" value={schedule.priority} onChange={(e) => updateSchedule("priority", e.target.value)}>
-                  {PRIORITY_OPTIONS.map((p) => (
-                    <option key={p.value} value={p.value}>{p.label}</option>
-                  ))}
-                </StyledSelect>
-              </div>
-            </Field>
-          </div>
-
           <Field label="Production Instructions">
             <div className="pp-textarea-wrap">
               <textarea rows={3} maxLength={500} className="pp-textarea" value={schedule.instructions} onChange={(e) => updateSchedule("instructions", e.target.value)} placeholder="Ensure proper quality check at each stage." />
@@ -981,7 +1058,7 @@ function PlanProductionView({ job, onBack, onDone }) {
                 ? { ...editingOp }
                 : {
                     operationCode: "CUTTING",
-                    operationName: "Cutting / Trimming",
+                    operationName: "Cutting",
                     machineId: "",
                     machine: "",
                     assignedEmployeeId: "",

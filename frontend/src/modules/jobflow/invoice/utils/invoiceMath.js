@@ -56,7 +56,13 @@ export const calculateInvoiceTotals = ({
   const lines = (items || []).map((it) => {
     const qty = Math.max(0, num(it.quantity));
     const unitPrice = Math.max(0, num(it.unitPrice));
-    const baseAmount = round2(qty * unitPrice);
+    const extraCharges = round2(Math.max(0, num(it.designCharge)) + Math.max(0, num(it.otherCharge)));
+    const grossAmount = round2(qty * unitPrice + extraCharges);
+    const lineTaxRate = commonRate !== null ? commonRate : Math.min(100, Math.max(0, num(it.taxRate)));
+    const baseAmount =
+      it.includingTax && lineTaxRate > 0
+        ? round2(grossAmount / (1 + lineTaxRate / 100))
+        : grossAmount;
     let lineDiscount = 0;
     if (it.discountType === "PERCENTAGE") {
       const pct = Math.min(100, Math.max(0, num(it.discountValue)));
@@ -64,12 +70,15 @@ export const calculateInvoiceTotals = ({
     } else {
       lineDiscount = Math.min(baseAmount, Math.max(0, num(it.discountValue || it.discountAmount)));
     }
-    return { qty, unitPrice, baseAmount, lineDiscount, taxRate: commonRate !== null ? commonRate : Math.min(100, Math.max(0, num(it.taxRate))) };
+    return { qty, unitPrice, baseAmount, lineDiscount, taxRate: lineTaxRate };
   });
 
   const charges = (additionalCharges || []).map((ch) => ({
     amount: round2(Math.max(0, num(ch.amount))),
-    taxRate: commonRate !== null ? commonRate : Math.min(100, Math.max(0, num(ch.taxRate))),
+    taxRate:
+      ch.taxRate !== undefined && ch.taxRate !== null && ch.taxRate !== ""
+        ? Math.min(100, Math.max(0, num(ch.taxRate)))
+        : (commonRate !== null ? commonRate : 0),
   }));
 
   const itemBases = lines.map((l) => round2(l.baseAmount - l.lineDiscount));

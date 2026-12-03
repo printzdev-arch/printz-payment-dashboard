@@ -340,9 +340,15 @@
 
 .pp-grid-main {
   display: grid;
-  grid-template-columns: minmax(0, 1.9fr) minmax(min(280px, 100%), 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 20px;
-  align-items: start;
+  align-items: stretch;
+}
+
+.pp-grid-main > .pp-card,
+.pp-side-column > .pp-card {
+  margin-bottom: 0;
+  height: 100%;
 }
 
 .pp-side-column {
@@ -350,6 +356,7 @@
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+  height: 100%;
 }
 
 .pp-detail-grid {
@@ -450,14 +457,22 @@
 
 .pp-spec-list > div {
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
-  gap: 8px;
+  grid-template-columns: 115px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
   font-size: 13px;
+  line-height: 1.45;
 }
 
-.pp-spec-list dt { color: var(--pp-muted); }
-.pp-spec-list dt::after { content: ":"; float: right; margin-right: 6px; }
-.pp-spec-list dd { margin: 0; color: var(--pp-heading); overflow-wrap: anywhere; }
+.pp-spec-list dt {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  white-space: nowrap;
+  color: var(--pp-muted);
+}
+.pp-spec-list dt::after { content: ":"; margin-left: 4px; }
+.pp-spec-list dd { margin: 0; color: var(--pp-heading); font-weight: 500; overflow-wrap: anywhere; }
 
 /* ---------- Badges & tags ---------- */
 

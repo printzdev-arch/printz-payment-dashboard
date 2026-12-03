@@ -129,11 +129,29 @@ const requiredOperationsFor = (order, job, item) => {
 };
 
 const itemForOrder = async (order, job) => {
-  if (!order.jobItemId) return {};
-  const embedded = job.items?.find((i) => String(i._id) === String(order.jobItemId));
-  if (embedded) return embedded;
-  const doc = await mongoose.model("JobItem").findById(order.jobItemId).lean();
-  return doc || {};
+  const jobId = job?._id || order.jobOrderId;
+  const embedded =
+    (order.jobItemId && job?.items?.find((i) => String(i._id) === String(order.jobItemId))) ||
+    job?.items?.[0] ||
+    null;
+
+  const JobItem = mongoose.model("JobItem");
+  let doc = order.jobItemId ? await JobItem.findById(order.jobItemId).lean() : null;
+  if (!doc && jobId) {
+    doc = await JobItem.findOne({ jobOrderId: jobId }).sort({ lineNo: 1 }).lean();
+  }
+
+  if (doc && embedded) {
+    return {
+      ...embedded,
+      ...doc,
+      finishingServices:
+        Array.isArray(doc.finishingServices) && doc.finishingServices.length > 0
+          ? doc.finishingServices
+          : (embedded.finishingServices || []),
+    };
+  }
+  return doc || embedded || {};
 };
 
 /**
@@ -730,11 +748,16 @@ class ProductionPlanningService {
     return orders.map((order) => this.toPlanningRow(order, opsByOrder[String(order._id)] || [], stockItems));
   }
 
-  static toPlanningRow(order, ops = [], stockItems = [], requiredOperationCodes = []) {
+  static toPlanningRow(order, ops = [], stockItems = [], requiredOperationCodes = [], resolvedItem = null) {
     const job = order.jobOrderId && typeof order.jobOrderId === "object" ? order.jobOrderId : {};
     const branch = order.branchId && typeof order.branchId === "object" ? order.branchId : {};
     const snapshot = order.specificationsSnapshot || {};
     const id = String(order._id);
+    const jobItems = Array.isArray(job.items) ? job.items : [];
+    const matchedItem =
+      (resolvedItem && Object.keys(resolvedItem).length > 0 ? resolvedItem : null) ||
+      (order.jobItemId ? jobItems.find((i) => String(i._id) === String(order.jobItemId)) : null);
+    const items = matchedItem ? [matchedItem] : jobItems;
 
     return {
       id,
@@ -761,10 +784,22 @@ class ProductionPlanningService {
       plannedEnd: order.plannedEnd || null,
       notes: order.notes || "",
       productionManager: order.productionManager || "",
-      approvedSample: order.approvedSample || null,
+      designProofUrl: job.designProofUrl || "",
+      approvedSample:
+        order.approvedSample?.fileUrl || order.approvedSample?.thumbnailUrl
+          ? order.approvedSample
+          : (items[0]?.approvedSample?.fileUrl || items[0]?.approvedSample?.thumbnailUrl || job.designProofUrl)
+          ? {
+              fileUrl: items[0]?.approvedSample?.fileUrl || job.designProofUrl || "",
+              thumbnailUrl: items[0]?.approvedSample?.thumbnailUrl || job.designProofUrl || "",
+              comments: items[0]?.approvedSample?.comments || "",
+              approvedAt: items[0]?.approvedSample?.approvedAt || null,
+            }
+          : null,
       unit: job.unit || snapshot.unit || "pcs",
       dueDate: job.dueDate || order.plannedEnd || null,
       designStatus: "APPROVED",
+      items,
       specificationsSnapshot: snapshot,
       materials: order.materials || [],
       // Steps the job order requires (they cannot be deleted from the plan)
@@ -840,10 +875,14 @@ class ProductionPlanningService {
       throw ErrorHelper.notFound(`No production order found for planning: ${identifier}`);
     }
 
-    const ops = await productionOperationRepository.findByProductionOrders([order._id]);
+    let ops = await productionOperationRepository.findByProductionOrders([order._id]);
     const jobDoc = order.jobOrderId && typeof order.jobOrderId === "object" ? order.jobOrderId : {};
-    const requiredCodes = requiredOperationsFor(order, jobDoc, await itemForOrder(order, jobDoc)).map((r) => r.operationCode);
-    return this.toPlanningRow(order, ops, await loadStockItems(), requiredCodes);
+    const item = await itemForOrder(order, jobDoc);
+    if (order.status === "UNASSIGNED" && (order.planningStatus || "UNPLANNED") === "UNPLANNED") {
+      ops = deriveDynamicOperations(item, jobDoc);
+    }
+    const requiredCodes = requiredOperationsFor(order, jobDoc, item).map((r) => r.operationCode);
+    return this.toPlanningRow(order, ops, await loadStockItems(), requiredCodes, item);
   }
 }
 

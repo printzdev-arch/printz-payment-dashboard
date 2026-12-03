@@ -72,7 +72,16 @@ class InvoiceCalculationService {
     const lines = items.map((it) => {
       const qty = Math.max(0, this.finite(it.quantity));
       const unitPrice = Math.max(0, this.finite(it.unitPrice));
-      const baseAmount = this.round2(qty * unitPrice);
+      const extraCharges = this.round2(
+        Math.max(0, this.finite(it.designCharge)) + Math.max(0, this.finite(it.otherCharge))
+      );
+      const grossAmount = this.round2(qty * unitPrice + extraCharges);
+      const lineTaxRate =
+        commonRate !== null ? commonRate : Math.min(100, Math.max(0, this.finite(it.taxRate)));
+      const baseAmount =
+        it.includingTax && lineTaxRate > 0
+          ? this.round2(grossAmount / (1 + lineTaxRate / 100))
+          : grossAmount;
       let lineDiscount = 0;
       if (it.discountType === "PERCENTAGE") {
         const pct = Math.min(100, Math.max(0, this.finite(it.discountValue)));
@@ -93,7 +102,10 @@ class InvoiceCalculationService {
     const charges = (additionalCharges || []).map((ch) => ({
       ch,
       amount: this.round2(Math.max(0, this.finite(ch.amount))),
-      taxRate: commonRate !== null ? commonRate : Math.min(100, Math.max(0, this.finite(ch.taxRate))),
+      taxRate:
+        ch.taxRate !== undefined && ch.taxRate !== null && ch.taxRate !== ""
+          ? Math.min(100, Math.max(0, this.finite(ch.taxRate)))
+          : (commonRate !== null ? commonRate : 0),
     }));
 
     // 2. Invoice-level discount on everything that is billed (items after their own discount, plus charges)
@@ -164,7 +176,7 @@ class InvoiceCalculationService {
       sgstTotal += t.sgst;
       igstTotal += t.igst;
       return {
-        description: c.ch.description || "Additional Charge",
+        description: c.ch.description || c.ch.label || "Additional Charge",
         amount: c.amount,
         taxRate: c.taxRate,
         taxAmount: this.round2(t.cgst + t.sgst + t.igst),

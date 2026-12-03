@@ -255,7 +255,12 @@ class InvoiceService {
       unit: it.unit || "pcs",
       unitPrice: it.unitRate || it.unitPrice || 0,
       unitRate: it.unitRate || it.unitPrice || 0,
-      taxRate: Number(it.taxRate) || 0,
+      designCharge: Number(it.designCharge || 0),
+      otherCharge: Number(it.otherCharge || 0),
+      includingTax: Boolean(it.includingTax),
+      taxLabel: it.taxLabel || "",
+      taxPercent: Number(it.taxPercent ?? it.taxRate ?? 0),
+      taxRate: Number(it.taxRate ?? it.taxPercent ?? 0) || 0,
       amount: it.amount || it.totalPrice || 0,
     }));
 
@@ -358,6 +363,8 @@ class InvoiceService {
       currentStage: job.currentStage,
       status: job.status,
       advancePaid: Number(job.advancePaid || 0),
+      urgentCharge: Number(job.urgentCharge || 0),
+      deliveryCharge: Number(job.deliveryCharge || 0),
       estimateSnapshot: {
         estimatedPrice: job.estimatedPrice || job.grandTotal || 0,
         subtotal: job.subtotal || 0,
@@ -435,7 +442,10 @@ class InvoiceService {
         unit: it.unit || "PCS",
         quantity: Number(it.quantity) || 0,
         unitPrice: Number(it.unitRate || it.unitPrice) || 0,
-        taxRate: 0,
+        designCharge: Number(it.designCharge || 0),
+        otherCharge: Number(it.otherCharge || 0),
+        includingTax: Boolean(it.includingTax),
+        taxRate: Number(it.taxRate ?? it.taxPercent ?? 0) || 0,
         discountType: "FIXED",
         discountValue: 0,
     }));
@@ -646,9 +656,6 @@ class InvoiceService {
     if (invoice.jobOrderId) {
       await JobOrder.findByIdAndUpdate(invoice.jobOrderId, {
         $set: {
-          grandTotal: calc.grandTotal,
-          totalAmount: calc.grandTotal,
-          discountTotal: calc.discountTotal,
           balanceDue: calc.balanceDue,
           advancePaid: calc.advanceApplied,
           invoiceNo: invoice.invoiceNumber,
@@ -867,9 +874,6 @@ class InvoiceService {
       const updateFields = {
         invoiceNo: invoiceNumber,
         invoiceId: invoice._id,
-        grandTotal,
-        totalAmount: grandTotal,
-        discountTotal: Number(invoice.discountTotal || 0),
         ...jobPayment,
       };
       if (isDesignOnly) {
